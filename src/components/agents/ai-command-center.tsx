@@ -30,7 +30,7 @@ export function AICommandCenter() {
     {
       id: '0',
       role: 'assistant',
-      content: 'مرحباً! أنا المنسق الرئيسي لـ MAGIXA AI. يمكنك سؤالي عن أي شيء يتعلق بشركتك وسأوجه طلبك للوكيل المتخصص المناسب.\n\n⚠️ ملاحظة: لتفعيل الوكلاء بالكامل، يجب إعداد مفتاح OpenAI API في ملف .env.local',
+      content: 'مرحباً! أنا المنسق الرئيسي لـ MAGIXA AI.\n\nيمكنك سؤالي عن أي شيء يتعلق بشركتك وسأوجه طلبك للوكيل المتخصص المناسب.\n\n💡 للتفعيل المجاني: سجّل على https://console.groq.com وأضف GROQ_API_KEY في .env.local',
       agent: 'MAGIXA Orchestrator',
       timestamp: new Date(),
       status: 'done',

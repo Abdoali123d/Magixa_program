@@ -1,6 +1,6 @@
 'use client'
 
-import { Bot, Shield, AlertTriangle, CheckCircle2, XCircle, Wrench } from 'lucide-react'
+import { Bot, Shield, AlertTriangle, CheckCircle2, XCircle, Wrench, Sparkles } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 
@@ -154,10 +154,11 @@ export function AgentsRegistry() {
           <h2 className="text-lg font-bold text-slate-100">سجل الوكلاء الذكيين</h2>
           <p className="text-sm text-slate-500 mt-0.5">{AGENTS.length} وكيل متخصص</p>
         </div>
-        <div className="flex items-center gap-2 rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-3 py-2">
-          <AlertTriangle className="h-4 w-4 text-yellow-400" />
-          <span className="text-xs text-yellow-300">
-            أضف <code className="font-mono bg-yellow-500/10 px-1 rounded">OPENAI_API_KEY</code> في .env.local لتفعيل الوكلاء
+        <div className="flex items-center gap-2 rounded-lg border border-cyan-500/20 bg-cyan-500/5 px-3 py-2">
+          <Sparkles className="h-4 w-4 text-cyan-400" />
+          <span className="text-xs text-cyan-300">
+            للتفعيل المجاني: أضف <code className="font-mono bg-cyan-500/10 px-1 rounded">GROQ_API_KEY</code> في .env.local — سجّل على{' '}
+            <a href="https://console.groq.com" target="_blank" rel="noopener noreferrer" className="underline">console.groq.com</a>
           </span>
         </div>
       </div>

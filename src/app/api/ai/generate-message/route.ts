@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { z } from 'zod'
+import { isAIConfigured, getModel } from '@/lib/ai'
 
 const schema = z.object({
   business_name: z.string().min(2).max(200),
@@ -12,40 +13,24 @@ const schema = z.object({
 
 const SYSTEM = `أنت Sales Message Agent لشركة MAGIXA للبرمجيات في الإسكندرية.
 
-مهمتك: كتابة رسالة واتساب طبيعية وشخصية بالعربية المصرية لصاحب عمل محتمل.
+مهمتك: كتابة رسالة واتساب طبيعية وشخصية بالعربية المصرية.
 
 قواعد الكتابة:
-- الرسالة قصيرة (5-8 أسطر)
+- الرسالة قصيرة (5-7 أسطر)
 - لغة طبيعية وبشرية — مش روبوت
-- لا تبالغ في المدح والتزلف
-- لا تبدأ بـ "السيد المحترم" أو "أخي الكريم" الممله
+- لا تبالغ في المدح
+- لا تبدأ بـ "السيد المحترم" أو "أخي الكريم"
 - تعرّف بنفسك بسرعة كـ MAGIXA
-- اذكر مشكلة واحدة محددة ومشتركة في هذا النوع من الأعمال
+- اذكر مشكلة واحدة محددة شائعة في هذا النوع من الأعمال
 - اقترح حلاً بشكل طبيعي
 - اختم بدعوة للتواصل غير ضاغطة
 - لا تضع أي placeholder مثل [اسم] أو {الاسم}
-- لا إيموجي كتيرة (1-2 بس)`
+- إيموجي واحد أو اتنين بس`
 
 export async function POST(request: Request) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
-  if (!process.env.OPENAI_API_KEY) {
-    return NextResponse.json({
-      message: `السلام عليكم،
-
-أنا من فريق MAGIXA للبرمجيات في الإسكندرية.
-
-شفنا إن كتير من أصحاب ${request.headers.get('x-business-type') ?? 'الأعمال'} بيواجهوا تحديات في إدارة العمليات بشكل يدوي، وده بيأثر على الوقت والمبيعات.
-
-عندنا حلول بسيطة وعملية خصيصاً للأعمال الصغيرة والمتوسطة في مصر.
-
-لو حابب تتكلم أكتر، أنا موجود 👋`,
-      demo: true,
-      note: 'رسالة تجريبية — أضف OPENAI_API_KEY للتوليد الحقيقي',
-    })
-  }
 
   let body: unknown
   try { body = await request.json() } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }) }
@@ -55,12 +40,29 @@ export async function POST(request: Request) {
 
   const { business_name, business_type, problem, service } = parsed.data
 
+  if (!isAIConfigured()) {
+    // Demo fallback message
+    return NextResponse.json({
+      message: `السلام عليكم،
+
+أنا من فريق MAGIXA للبرمجيات في الإسكندرية.
+
+شفنا إن كتير من أصحاب ${business_type} بيواجهوا تحديات في إدارة العمليات بشكل يدوي، وده بيأثر على الوقت والمبيعات.
+
+عندنا حلول بسيطة وعملية خصيصاً للأعمال الصغيرة والمتوسطة في مصر.
+
+لو حابب تتكلم أكتر، أنا موجود 👋`,
+      demo: true,
+      note: 'رسالة تجريبية — أضف GROQ_API_KEY لتوليد رسائل مخصصة حقيقية',
+    })
+  }
+
   try {
-    const { openai } = await import('@ai-sdk/openai')
     const { generateText } = await import('ai')
+    const model = getModel('fast')
 
     const result = await generateText({
-      model: openai('gpt-4o-mini'),
+      model: model!,
       system: SYSTEM,
       prompt: `اكتب رسالة واتساب لـ:
 - اسم العمل: ${business_name}
@@ -69,8 +71,10 @@ ${problem ? '- المشكلة المحتملة: ' + problem : ''}
 ${service ? '- الخدمة المقترحة: ' + service : ''}`,
     })
 
-    return NextResponse.json({ message: result.text })
+    return NextResponse.json({ message: result.text, configured: true })
   } catch (err: unknown) {
-    return NextResponse.json({ error: 'فشل التوليد — ' + (err instanceof Error ? err.message : 'خطأ') }, { status: 500 })
+    return NextResponse.json({
+      error: 'فشل التوليد — ' + (err instanceof Error ? err.message : 'خطأ'),
+    }, { status: 500 })
   }
 }

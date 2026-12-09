@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { z } from 'zod'
+import { isAIConfigured, getModel } from '@/lib/ai'
 
 const schema = z.object({
   query: z.string().max(500).optional(),
@@ -10,28 +11,28 @@ const schema = z.object({
 
 const RESEARCH_PROMPT = `أنت Lead Research Agent لشركة MAGIXA للبرمجيات في الإسكندرية، مصر.
 
-مهمتك: اقترح قائمة من الأعمال التجارية المحتملة التي قد تحتاج خدمات برمجية من MAGIXA.
+مهمتك: اقترح قائمة من أنواع الأعمال التجارية المحتملة التي قد تحتاج خدمات برمجية من MAGIXA.
 
-قواعد مهمة:
-- لا تخترع أرقام هواتف أو بريد إلكتروني أو مواقع لا تعرفها
-- confidence_score: مدى ثقتك في أن هذا العمل يحتاج الخدمة (0-100)
-- potential_problem: مشكلة حقيقية قد يعاني منها هذا النوع من الأعمال
+قواعد:
+- لا تخترع أرقام هواتف أو بريد إلكتروني أو أسماء مالكين
+- confidence_score: مدى احتياج هذا النوع للخدمة (0-100)
+- potential_problem: مشكلة حقيقية شائعة في هذا القطاع
 - suggested_service: خدمة MAGIXA المناسبة
 
 خدمات MAGIXA: موقع تجاري، تجارة إلكترونية، POS، CRM، ERP، إدارة مخزون، نظام حجوزات، نظام عيادة، LMS، تطبيق مخصص
 
-أعط 5-8 اقتراحات متنوعة. رد بـ JSON فقط:`
+أعط 6 اقتراحات متنوعة. رد بـ JSON array فقط بدون أي نص آخر.`
 
 export async function POST(request: Request) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  if (!process.env.OPENAI_API_KEY) {
+  if (!isAIConfigured()) {
     return NextResponse.json({
       leads: [],
-      message: 'OPENAI_API_KEY غير مُعد. أضفه في .env.local لتفعيل البحث الذكي.',
-      demo: true,
+      message: 'لم يتم ضبط مفتاح الذكاء الاصطناعي. أضف GROQ_API_KEY في .env.local',
+      configured: false,
     })
   }
 
@@ -44,38 +45,42 @@ export async function POST(request: Request) {
   const { query, sector, city } = parsed.data
 
   try {
-    const { openai } = await import('@ai-sdk/openai')
     const { generateText } = await import('ai')
+    const model = getModel('structured')
 
-    const userPrompt = `ابحث عن أعمال تجارية محتملة في ${city}${sector ? ' — قطاع: ' + sector : ''}${query ? ' — ' + query : ''}.
+    const userPrompt = `ابحث عن أنواع أعمال تجارية محتملة في ${city}${sector ? ' — قطاع: ' + sector : ''}${query ? ' — ' + query : ''}.
 
-رد بـ JSON array بهذا الشكل فقط:
+رد بـ JSON array فقط:
 [{
-  "business_name": "اسم نوع العمل",
-  "business_category": "الفئة",
+  "business_name": "وصف نوع العمل (مثل: محل ملابس نسائية)",
+  "business_category": "${sector || 'تجارة'}",
   "location": "${city}",
   "website": null,
   "phone": null,
-  "potential_problem": "المشكلة التي يعاني منها",
+  "potential_problem": "المشكلة الشائعة في هذا النوع",
   "suggested_service": "خدمة MAGIXA المناسبة",
-  "confidence_score": 70,
-  "notes": "ملاحظة اختيارية"
+  "confidence_score": 75,
+  "notes": "ملاحظة مختصرة"
 }]`
 
     const result = await generateText({
-      model: openai('gpt-4o-mini'),
+      model: model!,
       system: RESEARCH_PROMPT,
       prompt: userPrompt,
     })
 
-    // Extract JSON from response
     const jsonMatch = result.text.match(/\[[\s\S]*\]/)
-    if (!jsonMatch) return NextResponse.json({ leads: [], message: 'لم يتمكن الوكيل من إرجاع نتائج منظمة' })
+    if (!jsonMatch) {
+      return NextResponse.json({ leads: [], message: 'الوكيل لم يُرجع JSON منظم — حاول مجدداً' })
+    }
 
     const leads = JSON.parse(jsonMatch[0])
-    return NextResponse.json({ leads })
+    return NextResponse.json({ leads, configured: true })
   } catch (err: unknown) {
     console.error('Lead research error:', err)
-    return NextResponse.json({ leads: [], error: 'فشل البحث — ' + (err instanceof Error ? err.message : 'خطأ غير معروف') }, { status: 500 })
+    return NextResponse.json({
+      leads: [],
+      error: 'فشل البحث — ' + (err instanceof Error ? err.message : 'خطأ غير معروف'),
+    }, { status: 500 })
   }
 }
