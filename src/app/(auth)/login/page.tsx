@@ -26,14 +26,20 @@ export default function LoginPage() {
       })
 
       if (authError) {
-        setError('البريد الإلكتروني أو كلمة المرور غير صحيحة')
+        if (authError.status === 400 || authError.message === 'Invalid login credentials') {
+          setError('البريد الإلكتروني أو كلمة المرور غير صحيحة')
+        } else if (authError.status === 429) {
+          setError('محاولات تسجيل دخول كثيرة — انتظر قليلًا ثم حاول مجددًا')
+        } else {
+          setError(`تعذّر تسجيل الدخول (${authError.message}) — تحقق من الاتصال ثم أعد المحاولة`)
+        }
         return
       }
 
       router.push('/dashboard')
       router.refresh()
-    } catch {
-      setError('حدث خطأ في الاتصال. تأكد من إعداد متغيرات البيئة.')
+    } catch (err) {
+      setError(`حدث خطأ غير متوقع: ${err instanceof Error ? err.message : 'network error'}`)
     } finally {
       setLoading(false)
     }

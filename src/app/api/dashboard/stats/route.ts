@@ -9,7 +9,6 @@ export async function GET() {
 
   const orgId = await resolveOrgId(supabase, user.id)
 
-  // No org yet — return zeros. This is not a fake — it's the real state.
   if (!orgId) {
     return NextResponse.json({
       stats: {
@@ -19,31 +18,60 @@ export async function GET() {
         recorded_revenue_egp: 0, recorded_expenses_egp: 0,
       },
       activities: [],
-      note: 'No organization found for this user',
     })
   }
 
   try {
     const stats = await getDashboardStats(supabase, orgId)
 
-    // Fetch recent audit log entries for activity feed
+    // Simple audit log fetch — no FK join to avoid constraint name issues
     const { data: logs } = await supabase
       .from('audit_logs')
-      .select('id, action, resource_type, created_at, actor_id, profiles!audit_logs_actor_id_fkey(full_name)')
+      .select('id, action, resource_type, created_at, actor_id')
       .eq('organization_id', orgId)
       .order('created_at', { ascending: false })
       .limit(10)
 
+    // Fetch actor names separately to avoid FK hint issues
+    const actorIds = [...new Set((logs ?? []).map(l => l.actor_id).filter(Boolean))]
+    let actorNames: Record<string, string> = {}
+    if (actorIds.length > 0) {
+      const { data: profiles } = await supabase
+        .from('profiles')
+        .select('id, full_name')
+        .in('id', actorIds)
+      actorNames = Object.fromEntries((profiles ?? []).map(p => [p.id, p.full_name]))
+    }
+
+    const ACTION_LABELS: Record<string, string> = {
+      create: 'أضاف',
+      update: 'عدّل',
+      delete: 'حذف',
+      invite: 'دعا',
+      approval_approved: 'وافق على',
+      approval_rejected: 'رفض',
+    }
+
+    const RESOURCE_LABELS: Record<string, string> = {
+      lead: 'عميل محتمل',
+      customer: 'عميل',
+      project: 'مشروع',
+      task: 'مهمة',
+      financial_transaction: 'معاملة مالية',
+      knowledge_document: 'مستند',
+      approval_request: 'طلب موافقة',
+      content_item: 'محتوى',
+    }
+
     const activities = (logs ?? []).map(l => ({
       id: l.id,
       type: l.resource_type,
-      description: `${(l as { profiles?: { full_name?: string } }).profiles?.full_name ?? 'مستخدم'} — ${l.action} ${l.resource_type}`,
+      description: `${actorNames[l.actor_id] ?? 'مستخدم'} ${ACTION_LABELS[l.action] ?? l.action} ${RESOURCE_LABELS[l.resource_type] ?? l.resource_type}`,
       time: l.created_at,
     }))
 
     return NextResponse.json({ stats, activities })
   } catch (err: unknown) {
-    // Tables may not exist yet — Supabase schema not applied
     console.error('Dashboard stats error:', err)
     return NextResponse.json({
       stats: {
@@ -53,7 +81,7 @@ export async function GET() {
         recorded_revenue_egp: 0, recorded_expenses_egp: 0,
       },
       activities: [],
-      note: 'Database schema not yet applied — run supabase/migrations/001_initial_schema.sql',
+      error: err instanceof Error ? err.message : 'Unknown error',
     })
   }
 }

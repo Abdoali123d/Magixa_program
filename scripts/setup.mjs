@@ -41,7 +41,6 @@ function loadEnv() {
 const env = loadEnv()
 const SUPABASE_URL = env.NEXT_PUBLIC_SUPABASE_URL
 const SERVICE_ROLE_KEY = env.SUPABASE_SERVICE_ROLE_KEY
-const ANON_KEY = env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
 // ── Validate ──────────────────────────────────────────────────────────────────
 if (!SUPABASE_URL || SUPABASE_URL.includes('your-project')) {

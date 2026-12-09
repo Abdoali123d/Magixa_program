@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState } from 'react'
 import { ShieldCheck, AlertTriangle, CheckCircle2, XCircle, Loader2, RefreshCw, Lock, Zap, Bug } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -50,7 +50,6 @@ export function QAView() {
   const totalPass = results?.flatMap(c => c.checks).filter(c => c.status === 'pass').length ?? 0
   const totalFail = results?.flatMap(c => c.checks).filter(c => c.status === 'fail').length ?? 0
   const totalWarn = results?.flatMap(c => c.checks).filter(c => c.status === 'warn').length ?? 0
-  const totalAll = results?.flatMap(c => c.checks).length ?? 0
 
   return (
     <div className="flex flex-col gap-5 animate-fade-in">
@@ -102,7 +101,7 @@ export function QAView() {
           </div>
           <div className="text-center">
             <p className="text-slate-400 font-medium">فحص الجودة والأمان</p>
-            <p className="text-slate-600 text-sm mt-1">اضغط "تشغيل الفحص" للتحقق من سلامة النظام</p>
+            <p className="text-slate-600 text-sm mt-1">اضغط «تشغيل الفحص» للتحقق من سلامة النظام</p>
           </div>
         </div>
       )}

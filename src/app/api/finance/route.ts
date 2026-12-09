@@ -13,6 +13,17 @@ const createTxSchema = z.object({
   transaction_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 })
 
+async function requireAdminRole(supabase: Awaited<ReturnType<typeof createClient>>, orgId: string, userId: string) {
+  const { data } = await supabase
+    .from('organization_members')
+    .select('role')
+    .eq('organization_id', orgId)
+    .eq('user_id', userId)
+    .maybeSingle()
+  const r = (data as { role?: string } | null)?.role
+  return r && ['owner', 'admin'].includes(r)
+}
+
 export async function GET(request: Request) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -21,15 +32,7 @@ export async function GET(request: Request) {
   const orgId = await resolveOrgId(supabase, user.id)
   if (!orgId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
-  // Finance is admin-only — check role
-  const { data: member } = await supabase
-    .from('organization_members')
-    .select('role')
-    .eq('organization_id', orgId)
-    .eq('user_id', user.id)
-    .single()
-
-  if (!member || !['owner', 'admin'].includes(member.role)) {
+  if (!await requireAdminRole(supabase, orgId, user.id)) {
     return NextResponse.json({ error: 'Finance access requires admin role' }, { status: 403 })
   }
 
@@ -56,14 +59,7 @@ export async function POST(request: Request) {
   const orgId = await resolveOrgId(supabase, user.id)
   if (!orgId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
-  const { data: member } = await supabase
-    .from('organization_members')
-    .select('role')
-    .eq('organization_id', orgId)
-    .eq('user_id', user.id)
-    .single()
-
-  if (!member || !['owner', 'admin'].includes(member.role)) {
+  if (!await requireAdminRole(supabase, orgId, user.id)) {
     return NextResponse.json({ error: 'Finance access requires admin role' }, { status: 403 })
   }
 

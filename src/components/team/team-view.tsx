@@ -25,7 +25,6 @@ export function TeamView() {
   const [showInviteModal, setShowInviteModal] = useState(false)
 
   const load = useCallback(async () => {
-    setLoading(true)
     try {
       const res = await fetch('/api/team')
       if (res.ok) {

@@ -87,7 +87,7 @@ if (response.ok) {
     body: JSON.stringify({ query: sql }),
   })
 
-  const text = await pgResponse.text()
+  await pgResponse.text()
   if (!pgResponse.ok) {
     console.log('')
     console.log('⚠️  Automated migration requires the SQL Editor.')

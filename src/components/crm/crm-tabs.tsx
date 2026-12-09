@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Users, Building2, TrendingUp } from 'lucide-react'
+import { Users, Building2 } from 'lucide-react'
 import { CRMView } from './crm-view'
 import { CustomersView } from './customers-view'
 import { cn } from '@/lib/utils'

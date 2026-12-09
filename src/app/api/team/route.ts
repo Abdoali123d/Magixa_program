@@ -17,7 +17,7 @@ export async function GET() {
   if (!orgId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   const { data, error } = await getTeamMembers(supabase, orgId)
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: (error as { message?: string })?.message ?? 'DB error' }, { status: 500 })
 
   return NextResponse.json({ members: data ?? [] })
 }
@@ -31,14 +31,15 @@ export async function POST(request: Request) {
   if (!orgId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
   // Only owner/admin can invite
-  const { data: member } = await supabase
+  const { data: memberRow } = await supabase
     .from('organization_members')
     .select('role')
     .eq('organization_id', orgId)
     .eq('user_id', user.id)
-    .single()
+    .maybeSingle()
 
-  if (!member || !['owner', 'admin'].includes(member.role)) {
+  const role = (memberRow as { role?: string } | null)?.role
+  if (!role || !['owner', 'admin'].includes(role)) {
     return NextResponse.json({ error: 'Only admins can invite members' }, { status: 403 })
   }
 
@@ -61,9 +62,11 @@ export async function POST(request: Request) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-  await writeAuditLog(supabase, orgId, user.id, 'invite', 'member', undefined, { email: parsed.data.email, role: parsed.data.role })
+  await writeAuditLog(supabase, orgId, user.id, 'invite', 'member', undefined, {
+    email: parsed.data.email,
+    role: parsed.data.role,
+  })
 
-  // TODO: send invitation email via email provider integration when configured
   return NextResponse.json({
     invitation: inv,
     note: 'Invitation created. Email delivery requires email integration to be configured.',

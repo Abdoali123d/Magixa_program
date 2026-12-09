@@ -17,6 +17,8 @@ npm run dev
 كلمة المرور: Magixa2024!
 ```
 
+> ⚠️ هذه بيانات افتراضية للتجربة المحلية فقط — غيّر كلمة المرور فورًا بعد أول تسجيل دخول ولا تشاركها.
+
 ---
 
 ## ✅ حالة المشروع
@@ -43,7 +45,7 @@ npm run dev
 | Reports | ✅ يعمل | بيانات حقيقية |
 | Integrations | ✅ يعمل | حالة حقيقية |
 | Settings | ✅ يعمل | Org + AI + Security |
-| Development / QA | 🔄 Stub | مخطط Phase 7 |
+| Development / QA | ✅ يعمل | مساعد كود + فحوصات أمان حقيقية عبر API |
 
 ---
 
@@ -63,7 +65,8 @@ Schema: `supabase/migrations/001_initial_schema.sql`
 NEXT_PUBLIC_SUPABASE_URL=https://hvtbzxfwgecjqpsokvwg.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGci...
 SUPABASE_SERVICE_ROLE_KEY=eyJhbGci...
-OPENAI_API_KEY=sk-...  # لتفعيل الوكلاء
+GROQ_API_KEY=gsk_...  # المزود الافتراضي (مجاني)
+OPENAI_API_KEY=sk-...  # اختياري — يُفضَّل على Groq عند توفره
 ```
 
 ### لإنشاء مستخدم جديد
@@ -136,7 +139,7 @@ src/
 ## 📋 المرحلة القادمة
 
 - [ ] Development Agent (GitHub integration)
-- [ ] QA Agent (automated test reports)
+- [x] QA Agent (فحوصات أمان تلقائية + اختبارات Vitest)
 - [ ] WhatsApp integration (via Meta Business API)
 - [ ] Email notifications (SMTP/Resend)
 - [ ] Advanced reports with charts

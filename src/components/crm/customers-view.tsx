@@ -23,7 +23,6 @@ export function CustomersView() {
   const [showModal, setShowModal] = useState(false)
 
   const load = useCallback(async () => {
-    setLoading(true)
     try {
       const res = await fetch('/api/crm/customers')
       if (res.ok) {

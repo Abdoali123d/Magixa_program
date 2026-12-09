@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Plus, BookOpen, Search, Lock, Tag, Trash2, Edit2, ChevronDown, ChevronUp, X, AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { formatDate, cn } from '@/lib/utils'
+import { formatDate } from '@/lib/utils'
 
 interface Doc {
   id: string
@@ -29,7 +29,6 @@ export function KnowledgeView() {
   const [deleting, setDeleting] = useState<string | null>(null)
 
   const load = useCallback(async (q = '') => {
-    setLoading(true)
     try {
       const res = await fetch(`/api/knowledge${q ? `?q=${encodeURIComponent(q)}` : ''}`)
       if (res.ok) {

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { Plus, CalendarDays, MessageCircle, Clock, CheckCircle2, X, AlertCircle, Send } from 'lucide-react'
+import { Plus, CalendarDays, MessageCircle, Clock, X, AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { formatDate, cn } from '@/lib/utils'
 
@@ -46,7 +46,6 @@ export function ContentCalendar() {
   const [view, setView] = useState<'grid' | 'list'>('grid')
 
   const load = useCallback(async () => {
-    setLoading(true)
     try {
       const res = await fetch('/api/content')
       if (res.ok) { const d = await res.json(); setItems(d.items ?? []) }

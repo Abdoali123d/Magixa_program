@@ -11,6 +11,20 @@ const createDocSchema = z.object({
   is_confidential: z.boolean().default(false),
 })
 
+async function getMemberRole(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  orgId: string,
+  userId: string
+): Promise<string | null> {
+  const { data } = await supabase
+    .from('organization_members')
+    .select('role')
+    .eq('organization_id', orgId)
+    .eq('user_id', userId)
+    .maybeSingle()
+  return (data as { role?: string } | null)?.role ?? null
+}
+
 export async function GET(request: Request) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -19,24 +33,19 @@ export async function GET(request: Request) {
   const orgId = await resolveOrgId(supabase, user.id)
   if (!orgId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
-  const { data: member } = await supabase
-    .from('organization_members')
-    .select('role')
-    .eq('organization_id', orgId)
-    .eq('user_id', user.id)
-    .single()
+  const role = await getMemberRole(supabase, orgId, user.id)
+  const isAdmin = role !== null && ['owner', 'admin'].includes(role)
 
-  const isAdmin = member && ['owner', 'admin'].includes(member.role)
   const url = new URL(request.url)
   const search = url.searchParams.get('q') ?? ''
 
-  const { data, error } = await getKnowledgeDocs(supabase, orgId, user.id, !!isAdmin)
+  const { data, error } = await getKnowledgeDocs(supabase, orgId, user.id, isAdmin)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
   let docs = data ?? []
   if (search) {
     const q = search.toLowerCase()
-    docs = docs.filter(d =>
+    docs = docs.filter((d: { title: string; content: string; tags?: string[] }) =>
       d.title.toLowerCase().includes(q) ||
       d.content.toLowerCase().includes(q) ||
       (d.tags ?? []).some((t: string) => t.toLowerCase().includes(q))
@@ -60,15 +69,9 @@ export async function POST(request: Request) {
   const parsed = createDocSchema.safeParse(body)
   if (!parsed.success) return NextResponse.json({ error: 'Validation failed', details: parsed.error.flatten() }, { status: 422 })
 
-  // Confidential docs require admin
   if (parsed.data.is_confidential) {
-    const { data: member } = await supabase
-      .from('organization_members')
-      .select('role')
-      .eq('organization_id', orgId)
-      .eq('user_id', user.id)
-      .single()
-    if (!member || !['owner', 'admin'].includes(member.role)) {
+    const role = await getMemberRole(supabase, orgId, user.id)
+    if (!role || !['owner', 'admin'].includes(role)) {
       return NextResponse.json({ error: 'Only admins can create confidential documents' }, { status: 403 })
     }
   }

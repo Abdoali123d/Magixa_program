@@ -48,7 +48,6 @@ export function ApprovalsCenter() {
   const [statusFilter, setStatusFilter] = useState<string>('pending')
 
   const load = useCallback(async () => {
-    setLoading(true)
     try {
       const res = await fetch('/api/approvals')
       if (res.ok) {

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { UserSearch, Bot, MapPin, Globe, Phone, AlertCircle, Plus, CheckCircle2, XCircle, Sparkles } from 'lucide-react'
+import { Bot, MapPin, Globe, Phone, Plus, CheckCircle2, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 

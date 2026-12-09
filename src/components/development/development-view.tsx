@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Code2, GitBranch, FileCode, Lightbulb, CheckCircle2, AlertTriangle, Copy, Sparkles } from 'lucide-react'
+import { Code2, GitBranch, FileCode, CheckCircle2, AlertTriangle, Copy, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 

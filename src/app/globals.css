@@ -35,7 +35,7 @@ html {
 body {
   background-color: var(--bg-base);
   color: var(--text-primary);
-  font-family: 'Inter', 'Cairo', system-ui, sans-serif;
+  font-family: var(--font-cairo), 'Cairo', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

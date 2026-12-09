@@ -9,10 +9,10 @@
     "lint": "eslint",
     "setup": "node scripts/setup.mjs",
     "migrate": "node scripts/apply-migration.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^4.0.116",
     "@ai-sdk/groq": "^4.0.93",
     "@ai-sdk/openai": "^4.0.131",
     "@hookform/resolvers": "^7.0.12",
@@ -35,12 +35,13 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@types/node": "^24.19.4",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   }
 }

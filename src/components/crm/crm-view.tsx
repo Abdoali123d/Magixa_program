@@ -1,9 +1,8 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Plus, Search, Filter, Users, TrendingUp, UserCheck, AlertCircle } from 'lucide-react'
+import { Plus, Search, Users, TrendingUp, UserCheck, AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { StatCard } from '@/components/ui/stat-card'
 import type { Lead } from '@/types'
 import { getStatusColor, formatDate } from '@/lib/utils'
@@ -131,7 +130,7 @@ export function CRMView() {
                 </td>
               </tr>
             )}
-            {filtered.map((lead, i) => (
+            {filtered.map((lead) => (
               <tr
                 key={lead.id}
                 className="border-b border-slate-800/50 hover:bg-slate-900/30 transition-colors cursor-pointer"

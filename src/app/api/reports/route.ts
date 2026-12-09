@@ -17,6 +17,9 @@ export async function GET(request: Request) {
   if (period === '30d') dateFilter = new Date(Date.now() - 30 * 86400_000).toISOString()
   if (period === '7d') dateFilter = new Date(Date.now() - 7 * 86400_000).toISOString()
 
+  const inPeriod = <Q extends { gte: (column: string, value: string) => Q }>(query: Q): Q =>
+    dateFilter ? query.gte('created_at', dateFilter) : query
+
   const today = new Date().toISOString().split('T')[0]
   const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString()
 
@@ -31,13 +34,13 @@ export async function GET(request: Request) {
       { data: agents },
       { count: pendingApprovals },
     ] = await Promise.all([
-      supabase.from('leads').select('status').eq('organization_id', orgId).is('deleted_at', null),
+      inPeriod(supabase.from('leads').select('status').eq('organization_id', orgId).is('deleted_at', null)),
       supabase.from('leads').select('id').eq('organization_id', orgId).is('deleted_at', null).gte('created_at', monthStart),
-      supabase.from('projects').select('status').eq('organization_id', orgId).is('deleted_at', null),
-      supabase.from('tasks').select('status').eq('organization_id', orgId).is('deleted_at', null),
+      inPeriod(supabase.from('projects').select('status').eq('organization_id', orgId).is('deleted_at', null)),
+      inPeriod(supabase.from('tasks').select('status').eq('organization_id', orgId).is('deleted_at', null)),
       supabase.from('tasks').select('id').eq('organization_id', orgId).is('deleted_at', null).not('status', 'in', '("done","cancelled")').lt('due_date', today),
-      supabase.from('financial_transactions').select('type, amount_egp').eq('organization_id', orgId),
-      supabase.from('agent_executions').select('status').eq('organization_id', orgId),
+      inPeriod(supabase.from('financial_transactions').select('type, amount_egp').eq('organization_id', orgId)),
+      inPeriod(supabase.from('agent_executions').select('status').eq('organization_id', orgId)),
       supabase.from('approval_requests').select('*', { count: 'exact', head: true }).eq('organization_id', orgId).eq('status', 'pending'),
     ])
 

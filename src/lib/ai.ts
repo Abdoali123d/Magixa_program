@@ -12,17 +12,18 @@
  * Get a free Groq key at: https://console.groq.com
  */
 
+import { createGroq } from '@ai-sdk/groq'
+import { createOpenAI } from '@ai-sdk/openai'
+
 export function getModel(task: 'chat' | 'fast' | 'structured' = 'chat') {
   // Prefer OpenAI if key exists
   if (process.env.OPENAI_API_KEY) {
-    const { createOpenAI } = require('@ai-sdk/openai')
     const openai = createOpenAI({ apiKey: process.env.OPENAI_API_KEY })
     return openai('gpt-4o-mini')
   }
 
   // Use Groq (free)
   if (process.env.GROQ_API_KEY) {
-    const { createGroq } = require('@ai-sdk/groq')
     const groq = createGroq({ apiKey: process.env.GROQ_API_KEY })
     if (task === 'fast') return groq('llama-3.1-8b-instant')
     if (task === 'structured') return groq('gemma2-9b-it')

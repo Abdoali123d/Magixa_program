@@ -1,9 +1,9 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
-import { Plus, Megaphone, Target, Lightbulb, TrendingUp, Search, X, AlertCircle } from 'lucide-react'
+import { useState } from 'react'
+import { Plus, Megaphone, Target, Lightbulb, TrendingUp, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { formatDate, cn } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 
 interface Campaign {
   id: string
@@ -35,8 +35,7 @@ const STRATEGY_CARDS = [
 ]
 
 export function MarketingView() {
-  const [campaigns, setCampaigns] = useState<Campaign[]>([])
-  const [loading, setLoading] = useState(false)
+  const [campaigns] = useState<Campaign[]>([])
   const [showModal, setShowModal] = useState(false)
   const [activeTab, setActiveTab] = useState<'strategy' | 'campaigns'>('strategy')
 

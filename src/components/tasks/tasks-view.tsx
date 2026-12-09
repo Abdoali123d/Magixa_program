@@ -37,7 +37,6 @@ export function TasksView() {
   const [dragging, setDragging] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    setLoading(true)
     try {
       const res = await fetch('/api/tasks')
       if (res.ok) {
@@ -143,7 +142,6 @@ export function TasksView() {
                     task={task}
                     onDragStart={() => setDragging(task.id)}
                     onDragEnd={() => setDragging(null)}
-                    onStatusChange={updateStatus}
                   />
                 ))}
               </div>
@@ -222,11 +220,10 @@ export function TasksView() {
   )
 }
 
-function KanbanCard({ task, onDragStart, onDragEnd, onStatusChange }: {
+function KanbanCard({ task, onDragStart, onDragEnd }: {
   task: Task
   onDragStart: () => void
   onDragEnd: () => void
-  onStatusChange: (id: string, status: string) => void
 }) {
   const isOverdue = task.due_date && new Date(task.due_date) < new Date() && !['done','cancelled'].includes(task.status)
   return (

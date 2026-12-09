@@ -9,7 +9,10 @@ const decideSchema = z.object({
   notes: z.string().max(1000).optional(),
 })
 
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
   const { id } = await params
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -18,15 +21,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const orgId = await resolveOrgId(supabase, user.id)
   if (!orgId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
-  // Only admins/owners can decide on approvals
-  const { data: member } = await supabase
+  // Only admins/owners can decide
+  const { data: memberRow } = await supabase
     .from('organization_members')
     .select('role')
     .eq('organization_id', orgId)
     .eq('user_id', user.id)
-    .single()
-  const memberRecord = member as { role: string } | null
-  if (!memberRecord || !['owner', 'admin'].includes(memberRecord.role)) {
+    .maybeSingle()
+
+  const role = (memberRow as { role?: string } | null)?.role
+  if (!role || !['owner', 'admin'].includes(role)) {
     return NextResponse.json({ error: 'Only admins can decide on approvals' }, { status: 403 })
   }
 
@@ -36,7 +40,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     .select('*')
     .eq('id', id)
     .eq('organization_id', orgId)
-    .single()
+    .maybeSingle()
 
   if (!approval) return NextResponse.json({ error: 'Approval not found' }, { status: 404 })
   if (approval.status !== 'pending') return NextResponse.json({ error: 'Approval is no longer pending' }, { status: 409 })
@@ -47,11 +51,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: 'Approval has expired' }, { status: 410 })
   }
 
-  // ── CRITICAL: Verify parameters hash has not changed ──────────────────────
-  const currentHash = createHash('sha256').update(JSON.stringify(approval.parameters)).digest('hex')
+  // Verify parameter integrity hash
+  const currentHash = createHash('sha256')
+    .update(JSON.stringify(approval.parameters))
+    .digest('hex')
   if (currentHash !== approval.parameters_hash) {
     return NextResponse.json({
-      error: 'Parameter integrity check failed — the action parameters may have been modified. This approval is invalid.',
+      error: 'Parameter integrity check failed — parameters may have changed. This approval is invalid.',
     }, { status: 409 })
   }
 
@@ -75,15 +81,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   if (decisionError) return NextResponse.json({ error: decisionError.message }, { status: 500 })
 
-  // Update approval status
-  const newStatus = parsed.data.decision === 'approved' ? 'approved'
-    : parsed.data.decision === 'rejected' ? 'rejected'
-    : 'changes_requested'
+  const newStatus =
+    parsed.data.decision === 'approved' ? 'approved' :
+    parsed.data.decision === 'rejected' ? 'rejected' :
+    'changes_requested'
 
   await supabase.from('approval_requests').update({ status: newStatus }).eq('id', id)
 
   await writeAuditLog(supabase, orgId, user.id, `approval_${parsed.data.decision}`, 'approval_request', id, {
-    decision: parsed.data.decision, notes: parsed.data.notes,
+    decision: parsed.data.decision,
+    notes: parsed.data.notes,
   })
 
   return NextResponse.json({ decision, status: newStatus })

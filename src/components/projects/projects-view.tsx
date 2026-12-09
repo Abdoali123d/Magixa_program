@@ -1,9 +1,8 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { Plus, FolderKanban, Calendar, Search, MoreVertical, CheckSquare, AlertCircle } from 'lucide-react'
+import { Plus, FolderKanban, Calendar, Search, CheckSquare, AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { formatDate, cn } from '@/lib/utils'
 import { ProjectModal } from './project-modal'
 import { ProjectDetailPanel } from './project-detail-panel'
@@ -56,7 +55,6 @@ export function ProjectsView() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    setLoading(true)
     try {
       const res = await fetch('/api/projects')
       if (res.ok) {

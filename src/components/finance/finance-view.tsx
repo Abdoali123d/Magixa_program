@@ -28,7 +28,6 @@ export function FinanceView() {
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [summary, setSummary] = useState<Summary>({ income: 0, expense: 0, net: 0 })
   const [loading, setLoading] = useState(true)
-  const [isAdmin, setIsAdmin] = useState(false)
   const [accessDenied, setAccessDenied] = useState(false)
   const [showModal, setShowModal] = useState(false)
   const [filterType, setFilterType] = useState<'all' | 'income' | 'expense'>('all')
@@ -36,7 +35,6 @@ export function FinanceView() {
   const [deleting, setDeleting] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    setLoading(true)
     try {
       const res = await fetch('/api/finance')
       if (res.status === 403) { setAccessDenied(true); return }
@@ -44,7 +42,6 @@ export function FinanceView() {
         const d = await res.json()
         setTransactions(d.transactions ?? [])
         setSummary(d.summary ?? { income: 0, expense: 0, net: 0 })
-        setIsAdmin(true)
       }
     } finally { setLoading(false) }
   }, [])

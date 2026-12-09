@@ -1,6 +1,6 @@
 'use client'
 
-import { Bell, Search, LogOut, User, ChevronDown, Settings } from 'lucide-react'
+import { Bell, Search, LogOut, ChevronDown, Settings } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'

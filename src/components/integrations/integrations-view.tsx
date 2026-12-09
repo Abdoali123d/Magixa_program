@@ -1,8 +1,7 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
-import { Plug, CheckCircle2, XCircle, AlertCircle, ExternalLink, Loader2, Settings } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { useState, useEffect } from 'react'
+import { CheckCircle2, XCircle, AlertCircle, ExternalLink, Settings } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 interface Integration {
@@ -111,31 +110,21 @@ const CATEGORIES = [...new Set(INTEGRATION_CATALOG.map(i => i.category))]
 
 export function IntegrationsView() {
   const [integrations, setIntegrations] = useState<Integration[]>([])
-  const [loading, setLoading] = useState(true)
-  const [testing, setTesting] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    try {
-      const res = await fetch('/api/integrations')
-      if (res.ok) { const d = await res.json(); setIntegrations(d.integrations ?? []) }
-    } finally { setLoading(false) }
+  useEffect(() => {
+    let ignore = false
+    fetch('/api/integrations')
+      .then(res => (res.ok ? res.json() : null))
+      .then(d => { if (!ignore && d) setIntegrations(d.integrations ?? []) })
+      .catch(() => { if (!ignore) setIntegrations([]) })
+    return () => { ignore = true }
   }, [])
-
-  useEffect(() => { load() }, [load])
 
   function getStatus(service: string): string {
     const stored = integrations.find(i => i.service_name === service)
     if (stored) return stored.status
     if (service === 'supabase') return 'connected'
     return 'not_connected'
-  }
-
-  async function testConnection(service: string) {
-    setTesting(service)
-    await fetch(`/api/integrations/${service}/test`, { method: 'POST' })
-    setTesting(null)
-    load()
   }
 
   return (
@@ -194,10 +183,7 @@ export function IntegrationsView() {
                   </div>
                   <div className="flex flex-col items-end gap-2 flex-shrink-0">
                     <span className={cn('inline-flex items-center gap-1 text-xs', statusCfg.color)}>
-                      {testing === item.service
-                        ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        : <StatusIcon className="h-3.5 w-3.5" />
-                      }
+                      <StatusIcon className="h-3.5 w-3.5" />
                       {statusCfg.label}
                     </span>
                     <a href={item.docUrl} target="_blank" rel="noopener noreferrer"
@@ -221,7 +207,7 @@ export function IntegrationsView() {
             'أنشئ مشروعاً أو تطبيقاً وأخذ المفتاح',
             'أضف المفتاح في ملف .env.local',
             'أعد تشغيل سيرفر التطوير',
-            'اختبر الاتصال من هذه الصفحة',
+            'تحقق من ظهور الحالة الحقيقية في هذه الصفحة',
           ].map((step, i) => (
             <li key={i} className="flex items-start gap-2.5 text-xs text-slate-400">
               <span className="flex-shrink-0 h-5 w-5 rounded-full bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400 font-semibold">{i+1}</span>

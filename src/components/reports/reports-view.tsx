@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { BarChart3, TrendingUp, Users, FolderKanban, Wallet, Bot, Download, Loader2 } from 'lucide-react'
+import { BarChart3, TrendingUp, Users, FolderKanban, Wallet, Bot, Loader2 } from 'lucide-react'
 import { formatCurrency, formatDate } from '@/lib/utils'
 
 interface ReportData {
@@ -19,7 +19,6 @@ export function ReportsView() {
   const [period, setPeriod] = useState<'all' | '30d' | '7d'>('all')
 
   const load = useCallback(async () => {
-    setLoading(true)
     try {
       const res = await fetch(`/api/reports?period=${period}`)
       if (res.ok) { const d = await res.json(); setData(d.report ?? null) }

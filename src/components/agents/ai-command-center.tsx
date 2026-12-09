@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
-import { Send, Bot, User, AlertCircle, Sparkles, ChevronDown } from 'lucide-react'
+import { Send, Bot, User, AlertCircle, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { cn, timeAgo } from '@/lib/utils'

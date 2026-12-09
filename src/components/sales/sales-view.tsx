@@ -28,11 +28,9 @@ export function SalesView() {
   const [opportunities, setOpportunities] = useState<Opportunity[]>([])
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
-  const [showMsgGen, setShowMsgGen] = useState(false)
   const [activeTab, setActiveTab] = useState<'pipeline' | 'messages'>('pipeline')
 
   const load = useCallback(async () => {
-    setLoading(true)
     try {
       const res = await fetch('/api/sales/opportunities')
       if (res.ok) { const d = await res.json(); setOpportunities(d.opportunities ?? []) }
