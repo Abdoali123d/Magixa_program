@@ -1,12 +1,12 @@
 ﻿import { Header } from '@/components/layout/header'
-import { ComingSoon } from '@/components/coming-soon'
+import { QAView } from '@/components/qa/qa-view'
 
-export default function Page() {
+export default function QAPage() {
   return (
     <div className="flex flex-col h-full">
-      <Header pageTitle="الجودة والأمان" pageDescription="اختبار وفحص الأمان" />
-      <div className="flex-1 p-5">
-        <ComingSoon title="الجودة والأمان" description="اختبار وفحص الأمان" />
+      <Header pageTitle="الجودة والأمان" pageDescription="فحص الأمان، RLS، Auth، وسلامة النظام" />
+      <div className="flex-1 p-5 overflow-y-auto">
+        <QAView />
       </div>
     </div>
   )

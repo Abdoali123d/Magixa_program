@@ -103,31 +103,45 @@ export function SettingsView() {
               <Key className="h-4 w-4 text-cyan-400" /> مفاتيح الذكاء الاصطناعي
             </h3>
             <div className="space-y-3">
-              <div className="flex items-center justify-between p-3 rounded-lg border border-slate-800 bg-slate-950">
-                <div>
-                  <p className="text-sm text-slate-300">OpenAI API Key</p>
-                  <p className="text-xs text-slate-600 font-mono mt-0.5">OPENAI_API_KEY في .env.local</p>
+              {/* Groq */}
+              <div className="rounded-lg border border-slate-800 bg-slate-950 p-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-slate-300">Groq API Key <span className="text-[10px] text-green-400 ml-2">مجاني تماماً</span></p>
+                    <p className="text-xs text-slate-600 font-mono mt-0.5">GROQ_API_KEY في .env.local</p>
+                  </div>
+                  <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer"
+                    className="text-xs text-cyan-400 hover:text-cyan-300 underline flex-shrink-0">احصل عليه</a>
                 </div>
-                <span className={cn('inline-flex items-center gap-1 text-xs rounded-full border px-2 py-0.5',
-                  process.env.NEXT_PUBLIC_OPENAI_CONFIGURED === 'true'
-                    ? 'border-green-500/30 bg-green-500/10 text-green-400'
-                    : 'border-yellow-500/30 bg-yellow-500/10 text-yellow-400'
-                )}>
-                  <AlertCircle className="h-3 w-3" /> تحقق من .env.local
-                </span>
+              </div>
+              {/* OpenAI */}
+              <div className="rounded-lg border border-slate-800 bg-slate-950 p-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-slate-300">OpenAI API Key <span className="text-[10px] text-yellow-400 ml-2">مدفوع اختياري</span></p>
+                    <p className="text-xs text-slate-600 font-mono mt-0.5">OPENAI_API_KEY في .env.local</p>
+                  </div>
+                  <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer"
+                    className="text-xs text-cyan-400 hover:text-cyan-300 underline flex-shrink-0">platform.openai</a>
+                </div>
               </div>
             </div>
-            <p className="text-xs text-slate-600 mt-3">
-              المفاتيح تُضاف في ملف .env.local فقط — لا تُخزَّن في قاعدة البيانات
-            </p>
+            <div className="mt-3 rounded-lg border border-cyan-500/20 bg-cyan-500/5 p-3 space-y-1">
+              <p className="text-xs font-semibold text-cyan-300">خطوات التفعيل المجاني (Groq):</p>
+              <p className="text-xs text-slate-400">1. سجّل على <span className="font-mono text-cyan-400">console.groq.com</span> (بدون كريدت كارد)</p>
+              <p className="text-xs text-slate-400">2. API Keys → Create API Key</p>
+              <p className="text-xs text-slate-400">3. أضف في .env.local: <span className="font-mono text-slate-300">GROQ_API_KEY=gsk_...</span></p>
+              <p className="text-xs text-slate-400">4. أعد تشغيل: <span className="font-mono text-slate-300">npm run dev</span></p>
+            </div>
+            <p className="text-xs text-slate-600 mt-2">المفاتيح في .env.local فقط — لا تُخزَّن في قاعدة البيانات</p>
           </div>
 
           <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-5">
             <h3 className="text-sm font-semibold text-slate-200 mb-3">إعدادات الوكلاء</h3>
             <div className="space-y-3">
               {[
-                { label: 'النموذج الافتراضي', value: 'gpt-4o-mini' },
-                { label: 'الحد الأقصى للرموز', value: '1,500 token' },
+                { label: 'النموذج الافتراضي', value: 'Groq Llama 3.3 / GPT-4o-mini' },
+                { label: 'مزود النماذج', value: 'Groq (مجاني) أو OpenAI' },
                 { label: 'مهلة التنفيذ', value: '30 ثانية' },
                 { label: 'نمط الموافقة', value: 'مفعّل دائماً' },
               ].map((s, i) => (
