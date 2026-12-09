@@ -1,12 +1,12 @@
 ﻿import { Header } from '@/components/layout/header'
-import { ComingSoon } from '@/components/coming-soon'
+import { SettingsView } from '@/components/settings/settings-view'
 
-export default function Page() {
+export default function SettingsPage() {
   return (
     <div className="flex flex-col h-full">
-      <Header pageTitle="الإعدادات" pageDescription="إعدادات النظام والحساب" />
-      <div className="flex-1 p-5">
-        <ComingSoon title="الإعدادات" description="إعدادات النظام والحساب" />
+      <Header pageTitle="الإعدادات" pageDescription="إعدادات المنظمة والنظام" />
+      <div className="flex-1 p-5 overflow-y-auto">
+        <SettingsView />
       </div>
     </div>
   )

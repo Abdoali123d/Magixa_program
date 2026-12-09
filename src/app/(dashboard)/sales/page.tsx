@@ -1,12 +1,12 @@
 ﻿import { Header } from '@/components/layout/header'
-import { ComingSoon } from '@/components/coming-soon'
+import { SalesView } from '@/components/sales/sales-view'
 
-export default function Page() {
+export default function SalesPage() {
   return (
     <div className="flex flex-col h-full">
-      <Header pageTitle="المبيعات" pageDescription="فرص المبيعات والمتابعة" />
-      <div className="flex-1 p-5">
-        <ComingSoon title="المبيعات" description="فرص المبيعات والمتابعة" />
+      <Header pageTitle="المبيعات" pageDescription="Pipeline الفرص وتوليد رسائل المبيعات" />
+      <div className="flex-1 p-5 overflow-y-auto">
+        <SalesView />
       </div>
     </div>
   )

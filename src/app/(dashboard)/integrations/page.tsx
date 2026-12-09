@@ -1,12 +1,12 @@
 ﻿import { Header } from '@/components/layout/header'
-import { ComingSoon } from '@/components/coming-soon'
+import { IntegrationsView } from '@/components/integrations/integrations-view'
 
-export default function Page() {
+export default function IntegrationsPage() {
   return (
     <div className="flex flex-col h-full">
-      <Header pageTitle="التكاملات" pageDescription="ربط الخدمات الخارجية" />
-      <div className="flex-1 p-5">
-        <ComingSoon title="التكاملات" description="ربط الخدمات الخارجية" />
+      <Header pageTitle="التكاملات" pageDescription="ربط الخدمات الخارجية بالمفاتيح الحقيقية" />
+      <div className="flex-1 p-5 overflow-y-auto">
+        <IntegrationsView />
       </div>
     </div>
   )

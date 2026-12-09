@@ -1,0 +1,76 @@
+import { NextResponse } from 'next/server'
+import { createClient } from '@/lib/supabase/server'
+import { z } from 'zod'
+
+const schema = z.object({
+  business_name: z.string().min(2).max(200),
+  business_type: z.string().min(2).max(200),
+  problem: z.string().max(500).optional(),
+  service: z.string().max(200).optional(),
+  tone: z.enum(['friendly', 'professional', 'casual']).default('friendly'),
+})
+
+const SYSTEM = `أنت Sales Message Agent لشركة MAGIXA للبرمجيات في الإسكندرية.
+
+مهمتك: كتابة رسالة واتساب طبيعية وشخصية بالعربية المصرية لصاحب عمل محتمل.
+
+قواعد الكتابة:
+- الرسالة قصيرة (5-8 أسطر)
+- لغة طبيعية وبشرية — مش روبوت
+- لا تبالغ في المدح والتزلف
+- لا تبدأ بـ "السيد المحترم" أو "أخي الكريم" الممله
+- تعرّف بنفسك بسرعة كـ MAGIXA
+- اذكر مشكلة واحدة محددة ومشتركة في هذا النوع من الأعمال
+- اقترح حلاً بشكل طبيعي
+- اختم بدعوة للتواصل غير ضاغطة
+- لا تضع أي placeholder مثل [اسم] أو {الاسم}
+- لا إيموجي كتيرة (1-2 بس)`
+
+export async function POST(request: Request) {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  if (!process.env.OPENAI_API_KEY) {
+    return NextResponse.json({
+      message: `السلام عليكم،
+
+أنا من فريق MAGIXA للبرمجيات في الإسكندرية.
+
+شفنا إن كتير من أصحاب ${request.headers.get('x-business-type') ?? 'الأعمال'} بيواجهوا تحديات في إدارة العمليات بشكل يدوي، وده بيأثر على الوقت والمبيعات.
+
+عندنا حلول بسيطة وعملية خصيصاً للأعمال الصغيرة والمتوسطة في مصر.
+
+لو حابب تتكلم أكتر، أنا موجود 👋`,
+      demo: true,
+      note: 'رسالة تجريبية — أضف OPENAI_API_KEY للتوليد الحقيقي',
+    })
+  }
+
+  let body: unknown
+  try { body = await request.json() } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }) }
+
+  const parsed = schema.safeParse(body)
+  if (!parsed.success) return NextResponse.json({ error: 'Validation failed' }, { status: 422 })
+
+  const { business_name, business_type, problem, service } = parsed.data
+
+  try {
+    const { openai } = await import('@ai-sdk/openai')
+    const { generateText } = await import('ai')
+
+    const result = await generateText({
+      model: openai('gpt-4o-mini'),
+      system: SYSTEM,
+      prompt: `اكتب رسالة واتساب لـ:
+- اسم العمل: ${business_name}
+- نوع العمل: ${business_type}
+${problem ? '- المشكلة المحتملة: ' + problem : ''}
+${service ? '- الخدمة المقترحة: ' + service : ''}`,
+    })
+
+    return NextResponse.json({ message: result.text })
+  } catch (err: unknown) {
+    return NextResponse.json({ error: 'فشل التوليد — ' + (err instanceof Error ? err.message : 'خطأ') }, { status: 500 })
+  }
+}

@@ -1,100 +1,142 @@
 # MAGIXA AI — نظام التشغيل الذكي
 
-نظام إدارة الشركة المدعوم بالذكاء الاصطناعي لشركة MAGIXA للبرمجيات، الإسكندرية.
+نظام إدارة شركة MAGIXA المدعوم بالذكاء الاصطناعي.
 
-## التقنيات المستخدمة
+---
 
-| الطبقة | التقنية |
-|--------|---------|
-| Frontend | Next.js 15, React 19, TypeScript, Tailwind CSS |
-| Backend | Next.js API Routes, TypeScript |
-| Database | Supabase (PostgreSQL) |
-| Auth | Supabase Auth |
-| AI | Vercel AI SDK, OpenAI GPT-4o |
-| Deployment | Vercel |
+## 🚀 بدء التشغيل الآن
 
-## الإعداد السريع
-
-### 1. المتطلبات
-- Node.js 20+
-- حساب Supabase
-- مفتاح OpenAI API
-
-### 2. تثبيت المكتبات
-```bash
-npm install
-```
-
-### 3. إعداد المتغيرات البيئية
-```bash
-cp .env.example .env.local
-```
-افتح `.env.local` وأضف:
-- `NEXT_PUBLIC_SUPABASE_URL` — رابط مشروع Supabase
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY` — المفتاح العام
-- `SUPABASE_SERVICE_ROLE_KEY` — مفتاح الخدمة (سري)
-- `OPENAI_API_KEY` — مفتاح OpenAI
-
-### 4. تطبيق قاعدة البيانات
-في Supabase SQL Editor، شغّل:
-```
-supabase/migrations/001_initial_schema.sql
-```
-
-### 5. تشغيل المشروع
 ```bash
 npm run dev
-```
-افتح http://localhost:3000
-
-## هيكل المشروع
-
-```
-magixa-ai/
-├── src/
-│   ├── app/
-│   │   ├── (auth)/          # صفحات تسجيل الدخول
-│   │   ├── (dashboard)/     # جميع صفحات النظام
-│   │   └── api/             # API Routes
-│   ├── components/
-│   │   ├── ui/              # مكونات UI الأساسية
-│   │   ├── layout/          # Sidebar, Header
-│   │   ├── dashboard/       # لوحة التحكم
-│   │   ├── agents/          # الوكلاء الذكيون
-│   │   ├── crm/             # إدارة العملاء
-│   │   └── approvals/       # مركز الموافقات
-│   ├── lib/
-│   │   ├── supabase/        # اتصال Supabase
-│   │   └── utils.ts         # أدوات مساعدة
-│   └── types/               # TypeScript types
-├── supabase/
-│   └── migrations/          # ملفات SQL
-└── docs/                    # التوثيق
+# → http://localhost:3000
 ```
 
-## المراحل
+**البيانات الافتراضية:**
+```
+البريد:    admin@magixa.tech
+كلمة المرور: Magixa2024!
+```
 
-| المرحلة | الوصف | الحالة |
-|---------|-------|--------|
-| Phase 1 | Foundation (Auth, Layout, DB Schema) | ✅ مكتمل |
-| Phase 2 | Dashboard + CRM + AI Command | ✅ مكتمل |
-| Phase 3 | Projects + Tasks + Finance | 🔄 جزئي |
-| Phase 4 | Approval Engine | 🔄 جزئي |
-| Phase 5 | Full Agent Integration | ⏳ متوقف على API Keys |
-| Phase 6 | Marketing + Content | ⏳ مخطط |
-| Phase 7 | Integrations | ⏳ مخطط |
+---
 
-## الأمان
+## ✅ حالة المشروع
 
-- المصادقة عبر Supabase Auth
-- Row-Level Security على كل جداول البيانات
-- الوكلاء لا ينفذون إجراءات خارجية بدون موافقة
-- لا توجد بيانات حقيقية مخزنة في الكود
-- تشفير credentials الخدمات الخارجية
+| الوحدة | الحالة | ملاحظة |
+|--------|--------|--------|
+| Login / Auth | ✅ يعمل | Supabase Auth متصل |
+| Dashboard | ✅ يعمل | إحصاء حقيقي من DB |
+| CRM — Leads | ✅ يعمل | CRUD + كشف تكرار |
+| CRM — Customers | ✅ يعمل | CRUD كامل |
+| Leads Research | ✅ يعمل | يتطلب OpenAI API |
+| Sales Pipeline | ✅ يعمل | Kanban + قيم |
+| Sales Messages | ✅ يعمل | توليد AI + demo fallback |
+| Marketing | ✅ يعمل | استراتيجية + حملات |
+| Content Calendar | ✅ يعمل | CRUD + نشر محمي |
+| Projects | ✅ يعمل | CRUD + progress |
+| Tasks Kanban | ✅ يعمل | Drag & drop |
+| Finance | ✅ يعمل | CRUD + CSV export |
+| Knowledge Base | ✅ يعمل | بحث + سرية |
+| Approvals Center | ✅ يعمل | Hash integrity check |
+| Team | ✅ يعمل | Roles + invitations |
+| AI Command Center | ✅ يعمل | يتطلب OpenAI API |
+| Agents Registry | ✅ يعمل | 15 وكيل مسجل |
+| Reports | ✅ يعمل | بيانات حقيقية |
+| Integrations | ✅ يعمل | حالة حقيقية |
+| Settings | ✅ يعمل | Org + AI + Security |
+| Development / QA | 🔄 Stub | مخطط Phase 7 |
 
-## المتطلبات المفتوحة
+---
 
-- [ ] تفعيل OPENAI_API_KEY لتشغيل الوكلاء
-- [ ] ربط Supabase وتطبيق migration
-- [ ] إنشاء حساب المستخدم الأول في Supabase
-- [ ] إعداد organization في قاعدة البيانات
+## 🗄️ قاعدة البيانات
+
+**Supabase Project:** `hvtbzxfwgecjqpsokvwg`
+
+Schema: `supabase/migrations/001_initial_schema.sql`
+
+---
+
+## ⚙️ الإعداد
+
+### متغيرات البيئة (`.env.local`)
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://hvtbzxfwgecjqpsokvwg.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGci...
+SUPABASE_SERVICE_ROLE_KEY=eyJhbGci...
+OPENAI_API_KEY=sk-...  # لتفعيل الوكلاء
+```
+
+### لإنشاء مستخدم جديد
+
+```bash
+npm run setup
+```
+
+---
+
+## 🏗️ هيكل المشروع
+
+```
+src/
+├── app/
+│   ├── (auth)/login          # Login page
+│   ├── (dashboard)/          # جميع صفحات النظام (19 صفحة)
+│   └── api/                  # REST APIs
+│       ├── ai/               # Chat, Research, Messages
+│       ├── approvals/        # Approval engine
+│       ├── content/          # Content items
+│       ├── crm/              # Leads + Customers
+│       ├── dashboard/        # Stats
+│       ├── finance/          # Transactions
+│       ├── integrations/     # Integrations status
+│       ├── knowledge/        # Knowledge docs
+│       ├── projects/         # Projects CRUD
+│       ├── reports/          # Analytics
+│       ├── sales/            # Opportunities
+│       ├── settings/         # Org settings
+│       ├── tasks/            # Tasks CRUD
+│       └── team/             # Members + Invitations
+├── components/
+│   ├── ui/                   # Button, Card, Badge, Input...
+│   ├── layout/               # Sidebar, Header
+│   ├── dashboard/            # Dashboard content
+│   ├── agents/               # AI Command + Registry
+│   ├── approvals/            # Approvals center
+│   ├── content/              # Content calendar
+│   ├── crm/                  # CRM views
+│   ├── finance/              # Finance views
+│   ├── integrations/         # Integrations view
+│   ├── knowledge/            # Knowledge base
+│   ├── marketing/            # Marketing view
+│   ├── projects/             # Projects views
+│   ├── reports/              # Reports view
+│   ├── sales/                # Sales view
+│   ├── settings/             # Settings view
+│   ├── tasks/                # Tasks Kanban
+│   └── team/                 # Team view
+├── lib/
+│   ├── db/                   # Database access layer
+│   ├── supabase/             # Client + Server + Middleware
+│   └── utils.ts              # Helpers
+└── types/index.ts            # TypeScript types
+```
+
+---
+
+## 🔐 الأمان
+
+- Supabase Auth + Row-Level Security على كل جدول
+- Approval Engine مع SHA-256 parameter integrity
+- Finance محمية بـ admin role
+- لا secrets في الكود — `.env.local` فقط
+- Soft delete لـ leads, projects, tasks, customers, knowledge docs
+
+---
+
+## 📋 المرحلة القادمة
+
+- [ ] Development Agent (GitHub integration)
+- [ ] QA Agent (automated test reports)
+- [ ] WhatsApp integration (via Meta Business API)
+- [ ] Email notifications (SMTP/Resend)
+- [ ] Advanced reports with charts
