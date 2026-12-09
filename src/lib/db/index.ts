@@ -1,0 +1,171 @@
+/**
+ * MAGIXA AI — Database Access Layer
+ *
+ * All DB operations go through here so that:
+ * 1. Auth is always checked before data access.
+ * 2. org-level scoping is enforced in one place.
+ * 3. We can easily add audit logging later.
+ */
+
+import type { SupabaseClient } from '@supabase/supabase-js'
+
+// ── Org resolution ────────────────────────────────────────────
+export async function resolveOrgId(supabase: SupabaseClient, userId: string): Promise<string | null> {
+  const { data } = await supabase
+    .from('organization_members')
+    .select('organization_id')
+    .eq('user_id', userId)
+    .limit(1)
+    .single()
+  return data?.organization_id ?? null
+}
+
+// ── Projects ──────────────────────────────────────────────────
+export async function getProjects(supabase: SupabaseClient, orgId: string) {
+  return supabase
+    .from('projects')
+    .select(`
+      *,
+      customers(company_name),
+      tasks(id, status)
+    `)
+    .eq('organization_id', orgId)
+    .is('deleted_at', null)
+    .order('created_at', { ascending: false })
+}
+
+export async function getProjectById(supabase: SupabaseClient, orgId: string, id: string) {
+  return supabase
+    .from('projects')
+    .select(`
+      *,
+      customers(id, company_name),
+      tasks(*, assigned_to),
+      project_members:organization_members(user_id, role, profiles(full_name, avatar_url))
+    `)
+    .eq('organization_id', orgId)
+    .eq('id', id)
+    .is('deleted_at', null)
+    .single()
+}
+
+// ── Tasks ─────────────────────────────────────────────────────
+export async function getTasks(supabase: SupabaseClient, orgId: string, projectId?: string) {
+  let q = supabase
+    .from('tasks')
+    .select(`*, assignee:profiles!tasks_assigned_to_fkey(full_name, avatar_url)`)
+    .eq('organization_id', orgId)
+    .is('deleted_at', null)
+    .order('created_at', { ascending: false })
+
+  if (projectId) q = q.eq('project_id', projectId)
+  return q
+}
+
+// ── Finance ───────────────────────────────────────────────────
+export async function getTransactions(supabase: SupabaseClient, orgId: string) {
+  return supabase
+    .from('financial_transactions')
+    .select(`*, project:projects(name), recorder:profiles!financial_transactions_recorded_by_fkey(full_name)`)
+    .eq('organization_id', orgId)
+    .order('transaction_date', { ascending: false })
+}
+
+export async function getFinanceSummary(supabase: SupabaseClient, orgId: string) {
+  const { data } = await supabase
+    .from('financial_transactions')
+    .select('type, amount_egp')
+    .eq('organization_id', orgId)
+
+  const income = (data ?? []).filter(r => r.type === 'income').reduce((s, r) => s + Number(r.amount_egp), 0)
+  const expense = (data ?? []).filter(r => r.type === 'expense').reduce((s, r) => s + Number(r.amount_egp), 0)
+  return { income, expense, net: income - expense }
+}
+
+// ── Knowledge ─────────────────────────────────────────────────
+export async function getKnowledgeDocs(supabase: SupabaseClient, orgId: string, userId: string, isAdmin: boolean) {
+  let q = supabase
+    .from('knowledge_documents')
+    .select('*')
+    .eq('organization_id', orgId)
+    .is('deleted_at', null)
+    .order('created_at', { ascending: false })
+
+  if (!isAdmin) q = q.eq('is_confidential', false)
+  return q
+}
+
+// ── Team ──────────────────────────────────────────────────────
+export async function getTeamMembers(supabase: SupabaseClient, orgId: string) {
+  return supabase
+    .from('organization_members')
+    .select(`*, profiles(full_name, avatar_url, phone)`)
+    .eq('organization_id', orgId)
+    .order('joined_at', { ascending: true })
+}
+
+// ── Customers ─────────────────────────────────────────────────
+export async function getCustomers(supabase: SupabaseClient, orgId: string) {
+  return supabase
+    .from('customers')
+    .select(`*, contacts(id, full_name, is_primary)`)
+    .eq('organization_id', orgId)
+    .is('deleted_at', null)
+    .order('created_at', { ascending: false })
+}
+
+// ── Dashboard stats ───────────────────────────────────────────
+export async function getDashboardStats(supabase: SupabaseClient, orgId: string) {
+  const [
+    { count: totalLeads },
+    { count: qualifiedLeads },
+    { count: activeCustomers },
+    { count: openOpps },
+    { count: pendingApprovals },
+    { count: activeProjects },
+    { count: overdueTasks },
+    finance,
+  ] = await Promise.all([
+    supabase.from('leads').select('*', { count: 'exact', head: true }).eq('organization_id', orgId).is('deleted_at', null),
+    supabase.from('leads').select('*', { count: 'exact', head: true }).eq('organization_id', orgId).in('status', ['QUALIFIED','INTERESTED','MEETING_REQUESTED','PROPOSAL_SENT','NEGOTIATION']).is('deleted_at', null),
+    supabase.from('customers').select('*', { count: 'exact', head: true }).eq('organization_id', orgId).is('deleted_at', null),
+    supabase.from('sales_opportunities').select('*', { count: 'exact', head: true }).eq('organization_id', orgId).not('status', 'in', '("WON","LOST","NOT_INTERESTED")'),
+    supabase.from('approval_requests').select('*', { count: 'exact', head: true }).eq('organization_id', orgId).eq('status', 'pending'),
+    supabase.from('projects').select('*', { count: 'exact', head: true }).eq('organization_id', orgId).eq('status', 'active').is('deleted_at', null),
+    supabase.from('tasks').select('*', { count: 'exact', head: true }).eq('organization_id', orgId).not('status', 'in', '("done","cancelled")').lt('due_date', new Date().toISOString().split('T')[0]).is('deleted_at', null),
+    getFinanceSummary(supabase, orgId),
+  ])
+
+  return {
+    total_leads: totalLeads ?? 0,
+    qualified_leads: qualifiedLeads ?? 0,
+    active_customers: activeCustomers ?? 0,
+    open_opportunities: openOpps ?? 0,
+    pending_approvals: pendingApprovals ?? 0,
+    active_projects: activeProjects ?? 0,
+    overdue_tasks: overdueTasks ?? 0,
+    upcoming_deadlines: 0,
+    recorded_revenue_egp: finance.income,
+    recorded_expenses_egp: finance.expense,
+  }
+}
+
+// ── Audit log helper ──────────────────────────────────────────
+export async function writeAuditLog(
+  supabase: SupabaseClient,
+  orgId: string,
+  actorId: string,
+  action: string,
+  resourceType: string,
+  resourceId?: string,
+  metadata?: Record<string, unknown>
+) {
+  await supabase.from('audit_logs').insert({
+    organization_id: orgId,
+    actor_id: actorId,
+    action,
+    resource_type: resourceType,
+    resource_id: resourceId,
+    metadata: metadata ?? {},
+  })
+}

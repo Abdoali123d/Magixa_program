@@ -1,12 +1,12 @@
 ﻿import { Header } from '@/components/layout/header'
-import { ComingSoon } from '@/components/coming-soon'
+import { TeamView } from '@/components/team/team-view'
 
-export default function Page() {
+export default function TeamPage() {
   return (
     <div className="flex flex-col h-full">
-      <Header pageTitle="الفريق" pageDescription="إدارة أعضاء الفريق" />
-      <div className="flex-1 p-5">
-        <ComingSoon title="الفريق" description="إدارة أعضاء الفريق" />
+      <Header pageTitle="الفريق" pageDescription="إدارة أعضاء فريق MAGIXA" />
+      <div className="flex-1 p-5 overflow-y-auto">
+        <TeamView />
       </div>
     </div>
   )

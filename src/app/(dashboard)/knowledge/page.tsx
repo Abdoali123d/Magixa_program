@@ -1,12 +1,12 @@
 ﻿import { Header } from '@/components/layout/header'
-import { ComingSoon } from '@/components/coming-soon'
+import { KnowledgeView } from '@/components/knowledge/knowledge-view'
 
-export default function Page() {
+export default function KnowledgePage() {
   return (
     <div className="flex flex-col h-full">
-      <Header pageTitle="قاعدة المعرفة" pageDescription="وثائق وموارد الشركة" />
-      <div className="flex-1 p-5">
-        <ComingSoon title="قاعدة المعرفة" description="وثائق وموارد الشركة" />
+      <Header pageTitle="قاعدة المعرفة" pageDescription="وثائق ومعلومات MAGIXA المركزية" />
+      <div className="flex-1 p-5 overflow-y-auto">
+        <KnowledgeView />
       </div>
     </div>
   )

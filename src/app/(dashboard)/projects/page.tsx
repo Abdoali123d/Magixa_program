@@ -1,5 +1,5 @@
 import { Header } from '@/components/layout/header'
-import { ProjectsView } from '@/components/projects-view'
+import { ProjectsView } from '@/components/projects/projects-view'
 
 export default function ProjectsPage() {
   return (
