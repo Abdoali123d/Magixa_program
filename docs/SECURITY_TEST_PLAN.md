@@ -159,14 +159,16 @@ The current application does not expose a trusted agent execution pipeline. Do n
 
 ## Marketing campaign isolation (migration 007)
 
-Migration 007 adds persisted campaigns with organization-scoped row policies. Authenticated members can read, create, update, and delete campaigns inside their resolved organization. The `created_by` and `organization_id` values are not client-editable after insertion; UPDATE is granted only on campaign business fields.
+Migration 007 adds persisted campaigns with organization-scoped row policies. Members can read and create campaigns in their resolved organization. The creator can edit/delete their own campaign; owners/admins can edit/delete any campaign in that organization. The `created_by` and `organization_id` values are not client-editable after insertion; UPDATE is granted only on campaign business fields.
 
 | Test | Expected result |
 |---|---|
 | A-member lists Org A campaigns | Only Org A campaigns are returned |
 | A-member creates an Org A campaign attributed to self | Allowed |
 | A-member creates a campaign with another user's `created_by` | Denied |
-| A-member updates name/status/notes of an Org A campaign | Allowed |
+| A-member updates/deletes a campaign they created in Org A | Allowed |
+| A-member updates/deletes another member's Org A campaign | Denied; API returns 403 and database policy blocks direct PostgREST writes |
+| A-owner/admin updates/deletes any Org A campaign | Allowed |
 | A-member attempts to change `organization_id` or `created_by` | Denied by column privileges |
 | A-member updates or deletes Org B campaign by known UUID | Zero rows changed |
 | B-owner reads Org A campaign by known UUID | Zero rows |
