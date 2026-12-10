@@ -238,19 +238,18 @@ CREATE POLICY "owners_update_org_agent_executions"
     )
   );
 
+-- Chat transcripts may be read by organization members, but clients cannot forge
+-- assistant/system/tool messages or inject tool results. Trusted server-side code
+-- must write messages through a privileged, validated path if persistence is added.
 DROP POLICY IF EXISTS "members_manage_org_agent_messages" ON public.agent_messages;
-CREATE POLICY "members_manage_org_agent_messages"
-  ON public.agent_messages FOR ALL
+DROP POLICY IF EXISTS "members_read_org_agent_messages" ON public.agent_messages;
+CREATE POLICY "members_read_org_agent_messages"
+  ON public.agent_messages FOR SELECT
   USING (
     EXISTS (
       SELECT 1 FROM public.agent_executions AS ae
-      WHERE ae.id = execution_id AND ae.organization_id = public.get_user_org_id()
-    )
-  )
-  WITH CHECK (
-    EXISTS (
-      SELECT 1 FROM public.agent_executions AS ae
-      WHERE ae.id = execution_id AND ae.organization_id = public.get_user_org_id()
+      WHERE ae.id = execution_id
+        AND ae.organization_id = public.get_user_org_id()
     )
   );
 
