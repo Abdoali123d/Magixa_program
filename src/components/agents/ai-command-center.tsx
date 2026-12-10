@@ -12,6 +12,8 @@ interface Message {
   agent?: string
   timestamp: Date
   requiresApproval?: boolean
+  executionId?: string
+  dataSources?: string[]
   status?: 'thinking' | 'done' | 'error'
 }
 
@@ -29,7 +31,7 @@ export function AICommandCenter() {
     {
       id: '0',
       role: 'assistant',
-      content: 'مرحباً! أنا مساعد MAGIXA النصي. أقدر أساعدك في التخطيط، التحليل، وصياغة المحتوى والرسائل.\n\nمهم تعرف أن النسخة الحالية لا تبحث مباشرة على الإنترنت، ولا تنفذ عمليات داخل CRM أو المالية، ولا ترسل رسائل أو تنشر محتوى تلقائيًا. أي معلومة تحتاج تحققًا سأوضح لك ذلك.',
+      content: 'أهلاً بيك في مركز MAGIXA AI. طلبك بيتوجّه للتخصص المناسب من سجل الوكلاء، والوكيل يقدر يراجع بيانات المؤسسة المسموح له بيها ويسجل نتيجة التشغيل.\n\nالنطاق الحالي تحليلي وقراءة فقط: مفيش بحث ويب مباشر، ولا تعديل سجلات، ولا إرسال واتساب أو بريد، ولا نشر محتوى. أي إجراء خارجي أو حساس لازم يمر بموافقة منفصلة.',
       agent: 'MAGIXA Orchestrator',
       timestamp: new Date(),
       status: 'done',
@@ -94,6 +96,8 @@ export function AICommandCenter() {
                 agent: data.agent ?? 'MAGIXA Orchestrator',
                 status: 'done',
                 requiresApproval: data.requiresApproval,
+                executionId: data.executionId,
+                dataSources: data.dataSources,
               }
             : m
         )
@@ -173,6 +177,11 @@ export function AICommandCenter() {
                     هذا الإجراء يتطلب موافقة
                   </div>
                 )}
+                {message.executionId && (
+                  <span className="text-[10px] text-cyan-500/80 px-1">
+                    تشغيل {message.executionId.slice(0, 8)} · {message.dataSources?.join('، ') || 'بدون بيانات مساندة'}
+                  </span>
+                )}
                 <span className="text-[10px] text-slate-700 px-1">
                   {timeAgo(message.timestamp)}
                 </span>
@@ -234,10 +243,10 @@ export function AICommandCenter() {
         <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-4">
           <div className="flex items-center gap-2 mb-2">
             <Bot className="h-4 w-4 text-violet-400" />
-            <span className="text-sm font-semibold text-slate-200">حدود النسخة الحالية</span>
+            <span className="text-sm font-semibold text-slate-200">نطاق التنفيذ الحالي</span>
           </div>
           <p className="text-xs leading-relaxed text-slate-500">
-            المساعد يولّد نصوصًا واقتراحات فقط. لا توجد حاليًا أدوات متصلة تنفّذ مهامًا أو تستدعي وكلاء مستقلين أو تبحث في الويب.
+            المركز يشغّل الوكيل المتخصص ويقرأ عينات من بيانات المؤسسة حسب الصلاحية ويسجل التنفيذ. لا توجد حاليًا أدوات كتابة أو بحث ويب أو إرسال أو نشر متصلة.
           </p>
         </div>
       </div>
