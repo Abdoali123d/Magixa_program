@@ -165,7 +165,7 @@ export function AgentsRegistry() {
                     <p className="text-[10px] text-slate-500">{agent.slug}</p>
                   </div>
                 </div>
-                <Badge variant={agent.status === 'active' ? 'green' : agent.status === 'error' ? 'red' : 'secondary'}>
+                <Badge variant={agent.status === 'active' ? 'green' : agent.status === 'error' ? 'red' : 'default'}>
                   {agent.status === 'active' ? <CheckCircle2 className="h-3 w-3" /> : agent.status === 'error' ? <AlertTriangle className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
                   {statusLabels[agent.status]}
                 </Badge>
