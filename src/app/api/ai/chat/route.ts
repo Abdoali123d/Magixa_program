@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { resolveOrgId } from '@/lib/db'
+import { enforceAIQuota } from '@/lib/ai-rate-limit'
 import { isAIConfigured, getModel, getProviderName } from '@/lib/ai'
 import { chatRequestSchema } from '@/lib/ai-validation'
 
@@ -58,6 +59,9 @@ export async function POST(request: Request) {
       configured: false,
     })
   }
+
+  const quotaResponse = await enforceAIQuota(supabase)
+  if (quotaResponse) return quotaResponse
 
   try {
     const { generateText } = await import('ai')
