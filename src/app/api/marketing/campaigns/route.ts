@@ -1,35 +1,7 @@
 import { NextResponse } from 'next/server'
-import { z } from 'zod'
+import { createMarketingCampaignSchema } from '@/lib/marketing-validation'
 import { createClient } from '@/lib/supabase/server'
 import { resolveOrgId, writeAuditLog } from '@/lib/db'
-
-const platformSchema = z.enum([
-  'فيسبوك',
-  'إنستغرام',
-  'لينكدإن',
-  'تيك توك',
-  'واتساب',
-  'عضوي / محتوى',
-  'متعدد',
-])
-
-const campaignSchema = z.object({
-  name: z.string().trim().min(2).max(200),
-  objective: z.string().max(200).optional().nullable(),
-  platform: platformSchema,
-  status: z.enum(['draft', 'active', 'paused', 'ended']).default('draft'),
-  start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
-  end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
-  notes: z.string().max(2000).optional().nullable(),
-}).superRefine((value, ctx) => {
-  if (value.start_date && value.end_date && value.end_date < value.start_date) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['end_date'],
-      message: 'تاريخ النهاية يجب أن يكون بعد تاريخ البداية.',
-    })
-  }
-})
 
 export async function GET() {
   const supabase = await createClient()
@@ -68,7 +40,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
   }
 
-  const parsed = campaignSchema.safeParse(body)
+  const parsed = createMarketingCampaignSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json({ error: 'Validation failed', details: parsed.error.flatten() }, { status: 422 })
   }
