@@ -11,6 +11,18 @@ export async function GET() {
   const organizationId = await resolveOrgId(supabase, user.id)
   if (!organizationId) return NextResponse.json({ error: 'Organization membership required' }, { status: 403 })
 
+  const { data: membership, error: membershipError } = await supabase
+    .from('organization_members')
+    .select('role')
+    .eq('organization_id', organizationId)
+    .eq('user_id', user.id)
+    .maybeSingle()
+
+  if (membershipError || !membership?.role) {
+    return NextResponse.json({ error: 'تعذر التحقق من صلاحيات المؤسسة.' }, { status: 503 })
+  }
+
+  const isAdmin = ['owner', 'admin'].includes(membership.role)
   const { data, error } = await supabase
     .from('marketing_campaigns')
     .select('id, name, objective, platform, status, start_date, end_date, notes, created_at, updated_at, created_by')
@@ -22,7 +34,12 @@ export async function GET() {
     return NextResponse.json({ error: 'تعذر تحميل الحملات التسويقية.' }, { status: 503 })
   }
 
-  return NextResponse.json({ campaigns: data ?? [] })
+  return NextResponse.json({
+    campaigns: (data ?? []).map(campaign => ({
+      ...campaign,
+      can_manage: isAdmin || campaign.created_by === user.id,
+    })),
+  })
 }
 
 export async function POST(request: Request) {
@@ -65,5 +82,5 @@ export async function POST(request: Request) {
     platform: data.platform,
   })
 
-  return NextResponse.json({ campaign: data }, { status: 201 })
+  return NextResponse.json({ campaign: { ...data, can_manage: true } }, { status: 201 })
 }
