@@ -79,10 +79,12 @@ export async function getTransactions(supabase: SupabaseClient, orgId: string) {
 }
 
 export async function getFinanceSummary(supabase: SupabaseClient, orgId: string) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('financial_transactions')
     .select('type, amount_egp')
     .eq('organization_id', orgId)
+
+  if (error) throw error
 
   const income = (data ?? [])
     .filter(r => r.type === 'income')
@@ -151,17 +153,21 @@ export async function getCustomers(supabase: SupabaseClient, orgId: string) {
 }
 
 // ── Dashboard stats ───────────────────────────────────────────
-export async function getDashboardStats(supabase: SupabaseClient, orgId: string) {
+export async function getDashboardStats(
+  supabase: SupabaseClient,
+  orgId: string,
+  canViewFinance: boolean
+) {
   const today = new Date().toISOString().split('T')[0]
 
   const [
-    { count: totalLeads },
-    { count: qualifiedLeads },
-    { count: activeCustomers },
-    { count: openOpps },
-    { count: pendingApprovals },
-    { count: activeProjects },
-    { count: overdueTasks },
+    totalLeadsResult,
+    qualifiedLeadsResult,
+    activeCustomersResult,
+    openOppsResult,
+    pendingApprovalsResult,
+    activeProjectsResult,
+    overdueTasksResult,
     finance,
   ] = await Promise.all([
     supabase
@@ -203,20 +209,33 @@ export async function getDashboardStats(supabase: SupabaseClient, orgId: string)
       .not('status', 'in', '("done","cancelled")')
       .lt('due_date', today)
       .is('deleted_at', null),
-    getFinanceSummary(supabase, orgId),
+    canViewFinance ? getFinanceSummary(supabase, orgId) : Promise.resolve(null),
   ])
 
+  const queryError = [
+    totalLeadsResult.error,
+    qualifiedLeadsResult.error,
+    activeCustomersResult.error,
+    openOppsResult.error,
+    pendingApprovalsResult.error,
+    activeProjectsResult.error,
+    overdueTasksResult.error,
+  ].find(Boolean)
+
+  if (queryError) throw queryError
+
   return {
-    total_leads: totalLeads ?? 0,
-    qualified_leads: qualifiedLeads ?? 0,
-    active_customers: activeCustomers ?? 0,
-    open_opportunities: openOpps ?? 0,
-    pending_approvals: pendingApprovals ?? 0,
-    active_projects: activeProjects ?? 0,
-    overdue_tasks: overdueTasks ?? 0,
+    total_leads: totalLeadsResult.count ?? 0,
+    qualified_leads: qualifiedLeadsResult.count ?? 0,
+    active_customers: activeCustomersResult.count ?? 0,
+    open_opportunities: openOppsResult.count ?? 0,
+    pending_approvals: pendingApprovalsResult.count ?? 0,
+    active_projects: activeProjectsResult.count ?? 0,
+    overdue_tasks: overdueTasksResult.count ?? 0,
     upcoming_deadlines: 0,
-    recorded_revenue_egp: finance.income,
-    recorded_expenses_egp: finance.expense,
+    recorded_revenue_egp: finance?.income ?? null,
+    recorded_expenses_egp: finance?.expense ?? null,
+    finance_access: canViewFinance,
   }
 }
 
