@@ -8,7 +8,8 @@ interface ReportData {
   leads: { total: number; by_status: Record<string, number>; this_month: number }
   projects: { total: number; active: number; completed: number; completion_rate: number }
   tasks: { total: number; done: number; overdue: number; completion_rate: number }
-  finance: { income: number; expense: number; net: number; transactions: number }
+  finance: { income: number; expense: number; net: number; transactions: number } | null
+  finance_access: boolean
   agents: { executions: number; pending_approvals: number }
   generated_at: string
 }
@@ -17,12 +18,22 @@ export function ReportsView() {
   const [data, setData] = useState<ReportData | null>(null)
   const [loading, setLoading] = useState(true)
   const [period, setPeriod] = useState<'all' | '30d' | '7d'>('all')
+  const [loadError, setLoadError] = useState(false)
 
   const load = useCallback(async () => {
+    setLoading(true)
+    setLoadError(false)
     try {
       const res = await fetch(`/api/reports?period=${period}`)
-      if (res.ok) { const d = await res.json(); setData(d.report ?? null) }
-    } finally { setLoading(false) }
+      if (!res.ok) throw new Error('Report request failed')
+      const d = await res.json()
+      setData(d.report ?? null)
+    } catch {
+      setData(null)
+      setLoadError(true)
+    } finally {
+      setLoading(false)
+    }
   }, [period])
 
   useEffect(() => { load() }, [load])
@@ -36,7 +47,7 @@ export function ReportsView() {
   if (!data) return (
     <div className="flex flex-col items-center justify-center py-20 gap-4">
       <BarChart3 className="h-12 w-12 text-slate-700" />
-      <p className="text-slate-500">لا توجد بيانات كافية لإنشاء التقارير</p>
+      <p className="text-slate-500">{loadError ? 'تعذر تحميل التقرير. حاول تغيير الفترة أو إعادة تحميل الصفحة.' : 'لا توجد بيانات كافية لإنشاء التقارير'}</p>
     </div>
   )
 
@@ -108,15 +119,23 @@ export function ReportsView() {
 
       {/* Finance Report */}
       <Section title="التقرير المالي" icon={Wallet} color="text-green-400">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <Metric label="إيرادات مسجلة" value={formatCurrency(data.finance.income)} accent="text-green-400" />
-          <Metric label="مصروفات مسجلة" value={formatCurrency(data.finance.expense)} accent="text-red-400" />
-          <Metric label="الصافي" value={formatCurrency(data.finance.net)} accent={data.finance.net >= 0 ? 'text-green-400' : 'text-red-400'} />
-          <Metric label="عدد المعاملات" value={data.finance.transactions} />
-        </div>
-        <p className="text-[10px] text-slate-600 mt-3">
-          * الأرقام تعكس البيانات المُدخلة يدوياً فقط. الإيرادات المسجلة ≠ المحصّلة بالضرورة.
-        </p>
+        {data.finance ? (
+          <>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <Metric label="إيرادات مسجلة" value={formatCurrency(data.finance.income)} accent="text-green-400" />
+              <Metric label="مصروفات مسجلة" value={formatCurrency(data.finance.expense)} accent="text-red-400" />
+              <Metric label="الصافي" value={formatCurrency(data.finance.net)} accent={data.finance.net >= 0 ? 'text-green-400' : 'text-red-400'} />
+              <Metric label="عدد المعاملات" value={data.finance.transactions} />
+            </div>
+            <p className="text-[10px] text-slate-600 mt-3">
+              * الأرقام تعكس البيانات المُدخلة يدوياً فقط. الإيرادات المسجلة ≠ المحصّلة بالضرورة.
+            </p>
+          </>
+        ) : (
+          <p className="py-4 text-center text-sm text-slate-500">
+            البيانات المالية متاحة للمالك أو المدير فقط.
+          </p>
+        )}
       </Section>
 
       {/* Agents Report */}
