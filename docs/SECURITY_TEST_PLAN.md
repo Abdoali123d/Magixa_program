@@ -49,6 +49,24 @@ Add a test user who belongs to both Org A and Org B. Verify the chosen model exp
 | Anonymous caller invokes decision/security-health RPC | Denied |
 | User with two memberships | Matches the explicitly selected single-org or multi-org model |
 
+## Cross-tenant relationship integrity (additional release blocker)
+
+RLS on a child row does not automatically prove that every referenced parent row belongs to the same organization. The current schema uses single-column foreign keys for several relationships, while the write policies primarily validate the child's `organization_id`. Test these cases using known Org B UUIDs while authenticated as A-member:
+
+| Test | Expected result |
+|---|---|
+| Create an Org A contact referencing an Org B customer or lead | Denied |
+| Create an Org A sales opportunity referencing an Org B lead or customer | Denied |
+| Create an Org A communication record referencing an Org B lead, customer, or contact | Denied |
+| Create an Org A task referencing an Org B project or parent task | Denied |
+| Update an existing Org A child row to reference an Org B parent | Denied |
+
+Static schema review must confirm that these invariants are enforced by composite foreign keys, constraints, or trusted database triggers—not merely by hiding the parent row through RLS. If any test succeeds, treat it as a release blocker and add a migration that enforces same-organization references before production.
+
+## Notification field integrity (additional release blocker)
+
+The notification UPDATE policy scopes rows to the authenticated user's own organization, but row-level policy checks alone do not restrict which columns that user can change. Verify the effective table and column grants. The intended client operation is marking a notification as read; changing its title, body, link, owner, organization, or creation timestamp should not be possible. If current grants allow those changes, restrict UPDATE to the `is_read` column and verify the application still works.
+
 ## Simulating an authenticated user
 
 Run each test in a separate transaction in the SQL editor, replacing the UUID with the relevant test user's auth.users ID. The role switch is essential: running as the SQL editor's postgres role bypasses RLS and does not test policies.
