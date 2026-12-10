@@ -220,3 +220,16 @@ Do not mark this migration production-ready until:
 - The exposed Supabase service-role and Groq credentials have been rotated and old credentials revoked.
 
 This is a test plan, not evidence that the migration has been executed or runtime behavior has passed.
+
+## AI endpoint authorization and usage controls
+
+The AI chat, message-generation, and lead-idea endpoints require both a valid authenticated session and membership in at least one MAGIXA organization. These routes do not expose database tools or execute external actions; they generate text only.
+
+| Test | Expected result |
+|---|---|
+| Anonymous caller invokes each AI endpoint | HTTP 401 |
+| Authenticated user with no organization membership invokes each AI endpoint | HTTP 403 |
+| Authenticated organization member invokes a valid AI request | Request proceeds to normal schema/provider validation |
+| Oversized chat history or invalid structured lead idea output | Rejected by request/output validation |
+
+The organization-membership gate is not a per-user rate limiter. Before public self-service or high-volume use, add shared persistent quotas/rate limits and usage monitoring so authenticated members cannot exhaust provider spend through repeated requests.
