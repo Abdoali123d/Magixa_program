@@ -64,7 +64,7 @@ describe('AI request validation', () => {
     expect(chatRequestSchema.safeParse({ messages: [] }).success).toBe(false)
   })
 
-  it('validates AI-generated sector ideas and rejects fabricated contact fields as schema requirements', () => {
+  it('validates sector ideas and strips unverified contact details from model output', () => {
     const parsed = leadIdeaListSchema.safeParse([{
       business_name: 'محل ملابس نسائية',
       business_category: 'تجارة',
@@ -72,8 +72,14 @@ describe('AI request validation', () => {
       potential_problem: 'متابعة الطلبات والمخزون بشكل يدوي',
       suggested_service: 'متجر إلكتروني ونظام مخزون',
       confidence_score: 70,
+      phone: '+201000000000',
+      website: 'https://fabricated.example',
     }])
     expect(parsed.success).toBe(true)
+    if (parsed.success) {
+      expect(parsed.data[0]).not.toHaveProperty('phone')
+      expect(parsed.data[0]).not.toHaveProperty('website')
+    }
   })
 
   it('rejects malformed AI-generated sector ideas', () => {
