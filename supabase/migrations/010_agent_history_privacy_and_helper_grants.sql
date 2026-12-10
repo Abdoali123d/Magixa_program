@@ -40,9 +40,12 @@ CREATE POLICY members_read_own_or_admin_agent_messages
 DROP POLICY IF EXISTS members_create_own_agent_executions ON public.agent_executions;
 DROP POLICY IF EXISTS owners_update_org_agent_executions ON public.agent_executions;
 DROP POLICY IF EXISTS members_manage_org_agent_messages ON public.agent_messages;
-REVOKE INSERT, UPDATE, DELETE
+REVOKE ALL PRIVILEGES
   ON TABLE public.agent_executions, public.agent_messages
   FROM PUBLIC, anon, authenticated;
+GRANT SELECT
+  ON TABLE public.agent_executions, public.agent_messages
+  TO authenticated;
 GRANT ALL PRIVILEGES
   ON TABLE public.agent_executions, public.agent_messages
   TO service_role;
