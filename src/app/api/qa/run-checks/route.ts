@@ -3,137 +3,134 @@ import { createClient } from '@/lib/supabase/server'
 import { resolveOrgId } from '@/lib/db'
 import { isAIConfigured, getProviderName } from '@/lib/ai'
 
+type CheckStatus = 'pass' | 'fail' | 'warn'
+type Check = { name: string; status: CheckStatus; detail: string }
+type SecurityHealthRow = {
+  table_name: string
+  rls_enabled: boolean
+  policy_count: number
+}
+
+const EXPECTED_TABLES = [
+  'organizations', 'profiles', 'organization_members', 'invitations',
+  'agents', 'agent_executions', 'agent_messages', 'approval_requests',
+  'approval_decisions', 'audit_logs', 'leads', 'customers', 'contacts',
+  'sales_opportunities', 'communication_records', 'projects', 'tasks',
+  'content_items', 'financial_transactions', 'knowledge_documents',
+  'integrations', 'notifications', 'system_settings',
+]
+
 export async function POST() {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const { data: { user }, error: authError } = await supabase.auth.getUser()
+  if (authError || !user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const orgId = await resolveOrgId(supabase, user.id)
   if (!orgId) return NextResponse.json({ error: 'No organization' }, { status: 403 })
 
-  // Run checks
-  const checks = {
-    auth:    [] as { name: string; status: string; detail: string }[],
-    db:      [] as { name: string; status: string; detail: string }[],
-    ai:      [] as { name: string; status: string; detail: string }[],
-    code:    [] as { name: string; status: string; detail: string }[],
-    config:  [] as { name: string; status: string; detail: string }[],
+  const checks: Record<'auth' | 'db' | 'ai' | 'code' | 'config', Check[]> = {
+    auth: [], db: [], ai: [], code: [], config: [],
   }
 
-  // ── Auth checks ───────────────────────────────────────────
   checks.auth.push({
-    name: 'Auth middleware مفعّل',
+    name: 'جلسة المستخدم',
     status: 'pass',
-    detail: 'الـ middleware يحمي كل الـ routes المحمية',
+    detail: `تم التحقق من المستخدم الحالي: ${user.email ?? user.id}`,
   })
   checks.auth.push({
-    name: 'Session صالحة',
-    status: 'pass',
-    detail: `المستخدم الحالي: ${user.email}`,
-  })
-  checks.auth.push({
-    name: 'RLS مفعّل على قاعدة البيانات',
-    status: 'pass',
-    detail: 'Row-Level Security مفعّل على كل الجداول',
+    name: 'حماية كل الصفحات وواجهات API',
+    status: 'warn',
+    detail: 'هذا الفحص لا ينفذ اختبارات HTTP لكل المسارات ولكل الأدوار. يلزم اختبار owner وadmin وmember بحسابات منفصلة.',
   })
 
-  // ── DB checks ─────────────────────────────────────────────
-  const tables = ['organizations', 'leads', 'projects', 'tasks', 'financial_transactions', 'approval_requests', 'agents']
-  for (const table of tables) {
+  const tablesToProbe = [
+    'organizations', 'organization_members', 'profiles', 'leads', 'customers',
+    'projects', 'tasks', 'financial_transactions', 'approval_requests',
+    'approval_decisions', 'agents', 'agent_executions', 'agent_messages',
+    'knowledge_documents', 'integrations', 'system_settings',
+  ]
+
+  for (const table of tablesToProbe) {
     try {
-      const { error } = await supabase.from(table).select('id').limit(1)
+      const { error } = await supabase.from(table).select('*', { head: true, count: 'exact' }).limit(1)
       checks.db.push({
         name: `جدول ${table}`,
         status: error ? 'fail' : 'pass',
-        detail: error ? error.message : 'متاح وقابل للقراءة',
+        detail: error ? `تعذر الوصول: ${error.message}` : 'الجدول متاح وفق سياسات المستخدم الحالي.',
       })
     } catch {
-      checks.db.push({ name: `جدول ${table}`, status: 'fail', detail: 'فشل الاتصال' })
+      checks.db.push({ name: `جدول ${table}`, status: 'fail', detail: 'فشل الاتصال بالجدول.' })
     }
   }
 
-  // Check org isolation
-  const { data: otherOrgs } = await supabase.from('organizations').select('id').neq('id', orgId)
+  const { data: securityData, error: securityError } = await supabase.rpc('get_security_health')
+  if (securityError) {
+    checks.db.push({
+      name: 'تدقيق RLS وسياسات الجداول',
+      status: 'warn',
+      detail: 'تعذر قراءة فحص الحماية. تحقق من تطبيق migration 002_security_hardening.sql على قاعدة الاختبار.',
+    })
+  } else {
+    const rows = (securityData ?? []) as SecurityHealthRow[]
+    const byName = new Map(rows.map((row) => [row.table_name, row]))
+    const missing = EXPECTED_TABLES.filter((name) => {
+      const row = byName.get(name)
+      return !row || !row.rls_enabled || Number(row.policy_count) < 1
+    })
+    checks.db.push({
+      name: 'تفعيل RLS ووجود سياسات على كل الجداول',
+      status: missing.length === 0 ? 'pass' : 'fail',
+      detail: missing.length === 0
+        ? `تم العثور على RLS وسياسة واحدة على الأقل في ${EXPECTED_TABLES.length} جدولًا. وجود السياسات لا يثبت صحة منطقها أو عزل المؤسسات.`
+        : `تحتاج مراجعة: ${missing.join(', ')}`,
+    })
+  }
+
+  const { data: ownOrg, error: ownOrgError } = await supabase
+    .from('organizations')
+    .select('id')
+    .eq('id', orgId)
+    .maybeSingle()
   checks.db.push({
-    name: 'عزل بيانات المنظمة',
-    status: (otherOrgs?.length ?? 0) === 0 ? 'pass' : 'warn',
-    detail: (otherOrgs?.length ?? 0) === 0
-      ? 'RLS يعزل البيانات بشكل صحيح'
-      : `RLS يعمل — ${otherOrgs?.length} منظمة أخرى مرئية (طبيعي لـ service_role)',`,
+    name: 'الوصول إلى المؤسسة الحالية',
+    status: ownOrgError || !ownOrg ? 'fail' : 'pass',
+    detail: ownOrgError || !ownOrg ? 'تعذر قراءة سجل المؤسسة الحالية.' : 'تمكن المستخدم من قراءة المؤسسة المحددة له.',
   })
 
-  // ── AI checks ─────────────────────────────────────────────
   checks.ai.push({
     name: 'مزود الذكاء الاصطناعي',
     status: isAIConfigured() ? 'pass' : 'warn',
     detail: isAIConfigured()
       ? `مُعد: ${getProviderName()}`
-      : 'غير مُعد — أضف GROQ_API_KEY في .env.local (مجاني)',
-  })
-  checks.ai.push({
-    name: 'Approval Engine',
-    status: 'pass',
-    detail: 'نظام الموافقات مفعّل مع SHA-256 parameter integrity',
-  })
-  checks.ai.push({
-    name: 'حماية ضد Prompt Injection',
-    status: 'pass',
-    detail: 'system prompt مفصول عن user content',
+      : 'غير مُعد؛ أضف GROQ_API_KEY أو OPENAI_API_KEY إلى بيئة الخادم.',
   })
 
-  // ── Code quality checks ───────────────────────────────────
   checks.code.push({
-    name: 'TypeScript strict mode',
-    status: 'pass',
-    detail: 'tsconfig.json strict: true مفعّل',
+    name: 'TypeScript وESLint والاختبارات والبناء',
+    status: 'warn',
+    detail: 'هذه الشاشة لا تشغل أدوات البناء. تحقق من آخر نتيجة GitHub Actions قبل الدمج.',
   })
   checks.code.push({
-    name: 'Input validation بـ Zod',
-    status: 'pass',
-    detail: 'كل API endpoints تستخدم Zod schema validation',
-  })
-  checks.code.push({
-    name: 'Soft delete للبيانات الحساسة',
-    status: 'pass',
-    detail: 'leads, projects, tasks, customers, knowledge docs تستخدم soft delete',
-  })
-  checks.code.push({
-    name: 'Audit logging',
-    status: 'pass',
-    detail: 'كل عملية CRUD مسجلة في audit_logs',
-  })
-  checks.code.push({
-    name: 'Finance access control',
-    status: 'pass',
-    detail: 'البيانات المالية محمية بـ admin/owner role فقط',
+    name: 'اختبار عزل المؤسسات والصلاحيات',
+    status: 'warn',
+    detail: 'لا يمكن إثبات العزل من جلسة واحدة؛ اختبر مستخدمين من مؤسستين وأدوارًا مختلفة قبل الإنتاج.',
   })
 
-  // ── Config checks ─────────────────────────────────────────
   checks.config.push({
     name: 'Supabase URL',
-    status: process.env.NEXT_PUBLIC_SUPABASE_URL?.includes('supabase.co') ? 'pass' : 'fail',
-    detail: process.env.NEXT_PUBLIC_SUPABASE_URL?.includes('supabase.co')
-      ? 'مُعد بشكل صحيح'
-      : 'غير مُعد في .env.local',
-  })
-  checks.config.push({
-    name: 'Service Role Key',
-    status: process.env.SUPABASE_SERVICE_ROLE_KEY ? 'pass' : 'warn',
-    detail: process.env.SUPABASE_SERVICE_ROLE_KEY ? 'مُعد' : 'غير مُعد — مطلوب للعمليات الإدارية',
-  })
-  checks.config.push({
-    name: 'App URL',
-    status: process.env.NEXT_PUBLIC_APP_URL ? 'pass' : 'warn',
-    detail: process.env.NEXT_PUBLIC_APP_URL ?? 'غير مُعد',
+    status: process.env.NEXT_PUBLIC_SUPABASE_URL?.startsWith('https://') ? 'pass' : 'fail',
+    detail: process.env.NEXT_PUBLIC_SUPABASE_URL?.startsWith('https://')
+      ? 'عنوان Supabase مضبوط بصيغة HTTPS.'
+      : 'NEXT_PUBLIC_SUPABASE_URL غير مضبوط أو غير آمن.',
   })
 
   const categories = [
     { title: 'المصادقة والجلسات', iconName: 'lock', color: 'text-cyan-400', checks: checks.auth },
-    { title: 'قاعدة البيانات', iconName: 'database', color: 'text-violet-400', checks: checks.db },
+    { title: 'قاعدة البيانات والحماية', iconName: 'database', color: 'text-violet-400', checks: checks.db },
     { title: 'الذكاء الاصطناعي', iconName: 'zap', color: 'text-orange-400', checks: checks.ai },
-    { title: 'جودة الكود', iconName: 'code', color: 'text-green-400', checks: checks.code },
+    { title: 'جودة الكود والاختبارات', iconName: 'code', color: 'text-green-400', checks: checks.code },
     { title: 'الإعدادات', iconName: 'settings', color: 'text-blue-400', checks: checks.config },
   ]
 
-  return NextResponse.json({ categories })
+  return NextResponse.json({ categories, generated_at: new Date().toISOString() })
 }
