@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { resolveOrgId } from '@/lib/db'
+import { enforceAIQuota } from '@/lib/ai-rate-limit'
 import { z } from 'zod'
 import { isAIConfigured, getModel } from '@/lib/ai'
 import { buildDemoSalesMessage, getSalesMessageToneInstruction } from '@/lib/sales-messages'
@@ -58,6 +59,9 @@ export async function POST(request: Request) {
       note: 'رسالة توضيحية بديلة — أضف GROQ_API_KEY لتوليد نسخة مخصصة بالنبرة المطلوبة.',
     })
   }
+
+  const quotaResponse = await enforceAIQuota(supabase)
+  if (quotaResponse) return quotaResponse
 
   try {
     const { generateText } = await import('ai')
