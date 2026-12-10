@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, as, security/phase-1-hardening]
+    branches: [main, as, security/phase-1-hardening, security/credential-cleanup]
   pull_request:
     branches: [main]
   workflow_dispatch:
