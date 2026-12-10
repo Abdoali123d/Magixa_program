@@ -31,24 +31,30 @@ export function DashboardContent({ userId }: DashboardContentProps) {
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [activities, setActivities] = useState<RecentActivity[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
+  const [retry, setRetry] = useState(0)
 
   useEffect(() => {
     async function loadStats() {
+      setLoading(true)
+      setLoadError(false)
       try {
         const res = await fetch('/api/dashboard/stats')
-        if (res.ok) {
-          const data = await res.json()
-          setStats(data.stats)
-          setActivities(data.activities ?? [])
+        if (!res.ok) {
+          setLoadError(true)
+          return
         }
+        const data = await res.json()
+        setStats(data.stats)
+        setActivities(data.activities ?? [])
       } catch {
-        // Handle silently — show empty state
+        setLoadError(true)
       } finally {
         setLoading(false)
       }
     }
     loadStats()
-  }, [userId])
+  }, [userId, retry])
 
   if (loading) {
     return (
@@ -56,6 +62,16 @@ export function DashboardContent({ userId }: DashboardContentProps) {
         {Array.from({ length: 8 }).map((_, i) => (
           <div key={i} className="h-28 rounded-xl border border-slate-800 bg-slate-900/50 animate-pulse" />
         ))}
+      </div>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">
+        <AlertTriangle className="h-10 w-10 text-amber-400" />
+        <p className="text-sm text-slate-300">تعذر تحميل بيانات لوحة التحكم. لم نعرض أرقامًا افتراضية حتى لا تكون مضللة.</p>
+        <Button size="sm" onClick={() => setRetry(value => value + 1)}>إعادة المحاولة</Button>
       </div>
     )
   }
@@ -69,8 +85,9 @@ export function DashboardContent({ userId }: DashboardContentProps) {
     active_projects: 0,
     overdue_tasks: 0,
     upcoming_deadlines: 0,
-    recorded_revenue_egp: 0,
-    recorded_expenses_egp: 0,
+    recorded_revenue_egp: null,
+    recorded_expenses_egp: null,
+    finance_access: false,
   }
 
   const s = stats ?? emptyStats
@@ -159,7 +176,11 @@ export function DashboardContent({ userId }: DashboardContentProps) {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {s.recorded_revenue_egp === 0 && s.recorded_expenses_egp === 0 ? (
+            {!s.finance_access ? (
+              <div className="py-4 text-center text-sm text-slate-500">
+                البيانات المالية متاحة للمالك أو المدير فقط
+              </div>
+            ) : (s.recorded_revenue_egp ?? 0) === 0 && (s.recorded_expenses_egp ?? 0) === 0 ? (
               <div className="py-4 text-center text-sm text-slate-600">
                 لا توجد معاملات مسجلة بعد
               </div>
@@ -168,29 +189,31 @@ export function DashboardContent({ userId }: DashboardContentProps) {
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-slate-400">الإيرادات المسجلة</span>
                   <span className="text-sm font-semibold text-green-400">
-                    {formatCurrency(s.recorded_revenue_egp)}
+                    {formatCurrency(s.recorded_revenue_egp ?? 0)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-slate-400">المصروفات المسجلة</span>
                   <span className="text-sm font-semibold text-red-400">
-                    {formatCurrency(s.recorded_expenses_egp)}
+                    {formatCurrency(s.recorded_expenses_egp ?? 0)}
                   </span>
                 </div>
                 <div className="border-t border-slate-800 pt-3 flex items-center justify-between">
                   <span className="text-sm text-slate-300 font-medium">الصافي</span>
                   <span className={`text-sm font-bold ${
-                    s.recorded_revenue_egp - s.recorded_expenses_egp >= 0
+                    (s.recorded_revenue_egp ?? 0) - (s.recorded_expenses_egp ?? 0) >= 0
                       ? 'text-green-400' : 'text-red-400'
                   }`}>
-                    {formatCurrency(s.recorded_revenue_egp - s.recorded_expenses_egp)}
+                    {formatCurrency((s.recorded_revenue_egp ?? 0) - (s.recorded_expenses_egp ?? 0))}
                   </span>
                 </div>
               </div>
             )}
-            <Link href="/finance" className="mt-3 flex items-center gap-1 text-xs text-cyan-400 hover:text-cyan-300 transition-colors">
-              عرض التقرير المالي <ArrowRight className="h-3 w-3" />
-            </Link>
+            {s.finance_access && (
+              <Link href="/finance" className="mt-3 flex items-center gap-1 text-xs text-cyan-400 hover:text-cyan-300 transition-colors">
+                عرض التقرير المالي <ArrowRight className="h-3 w-3" />
+              </Link>
+            )}
           </CardContent>
         </Card>
 
