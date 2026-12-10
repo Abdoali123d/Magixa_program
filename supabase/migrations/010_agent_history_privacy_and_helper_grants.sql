@@ -58,7 +58,7 @@ GRANT EXECUTE ON FUNCTION public.get_user_role(UUID) TO authenticated;
 CREATE OR REPLACE FUNCTION public.update_updated_at()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-SET search_path = pg_catalog, public
+SET search_path = pg_catalog
 AS $function$
 BEGIN
   NEW.updated_at := pg_catalog.now();
