@@ -1,33 +1,31 @@
 /**
  * MAGIXA AI — Unified AI Provider
  *
- * Uses Groq (free tier) as the default provider.
+ * Uses Groq as the default provider.
  * Falls back to OpenAI if OPENAI_API_KEY is set.
  *
- * Groq free tier models (as of Dec 2026):
- *  - llama-3.3-70b-versatile  → best quality, general use
- *  - llama-3.1-8b-instant     → fastest, simple tasks
- *  - gemma2-9b-it             → good for structured output
+ * Groq production model:
+ *  - openai/gpt-oss-120b → general chat, fast tasks, and structured responses
  *
- * Get a free Groq key at: https://console.groq.com
+ * Get a Groq API key at: https://console.groq.com
  */
 
 import { createGroq } from '@ai-sdk/groq'
 import { createOpenAI } from '@ai-sdk/openai'
 
-export function getModel(task: 'chat' | 'fast' | 'structured' = 'chat') {
+const GROQ_MODEL = 'openai/gpt-oss-120b'
+
+export function getModel(_task: 'chat' | 'fast' | 'structured' = 'chat') {
   // Prefer OpenAI if key exists
   if (process.env.OPENAI_API_KEY) {
     const openai = createOpenAI({ apiKey: process.env.OPENAI_API_KEY })
     return openai('gpt-4o-mini')
   }
 
-  // Use Groq (free)
+  // Use a currently supported Groq production model for all task types
   if (process.env.GROQ_API_KEY) {
     const groq = createGroq({ apiKey: process.env.GROQ_API_KEY })
-    if (task === 'fast') return groq('llama-3.1-8b-instant')
-    if (task === 'structured') return groq('gemma2-9b-it')
-    return groq('llama-3.3-70b-versatile')
+    return groq(GROQ_MODEL)
   }
 
   return null
@@ -39,6 +37,6 @@ export function isAIConfigured(): boolean {
 
 export function getProviderName(): string {
   if (process.env.OPENAI_API_KEY) return 'OpenAI GPT-4o-mini'
-  if (process.env.GROQ_API_KEY) return 'Groq Llama 3.3'
+  if (process.env.GROQ_API_KEY) return 'Groq GPT-OSS 120B'
   return 'غير مُعد'
 }
