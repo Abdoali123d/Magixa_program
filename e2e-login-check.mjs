@@ -2,36 +2,43 @@ import { createServerClient } from '@supabase/ssr'
 import { readFileSync } from 'node:fs'
 import http from 'node:http'
 
-const env = {}
-for (const line of readFileSync('.env.local', 'utf8').split(/\r?\n/)) {
-  const m = line.match(/^([^=]+)=(.*)$/)
-  if (m) env[m[1].trim()] = m[2].trim()
+const env = { ...process.env }
+try {
+  for (const line of readFileSync('.env.local', 'utf8').split(/\r?\n/)) {
+    const match = line.match(/^([^=]+)=(.*)$/)
+    if (match && !env[match[1].trim()]) env[match[1].trim()] = match[2].trim()
+  }
+} catch {
+  // CI may provide environment variables directly.
+}
+
+const email = env.E2E_TEST_EMAIL
+const password = env.E2E_TEST_PASSWORD
+if (!env.NEXT_PUBLIC_SUPABASE_URL || !env.NEXT_PUBLIC_SUPABASE_ANON_KEY || !email || !password) {
+  console.error('Set NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, E2E_TEST_EMAIL and E2E_TEST_PASSWORD before running this check.')
+  process.exit(1)
 }
 
 const jar = new Map()
 const supabase = createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
   cookies: {
     getAll: () => [...jar.entries()].map(([name, value]) => ({ name, value })),
-    setAll: (list) => { list.forEach(({ name, value }) => jar.set(name, value)) },
+    setAll: (list) => list.forEach(({ name, value }) => jar.set(name, value)),
   },
 })
-
-const wrong = await supabase.auth.signInWithPassword({ email: 'admin@magixa.tech', password: 'WrongPass123!' })
-console.log('WRONG_LOGIN status=', wrong.error?.status, 'msg=', wrong.error?.message)
-
-const { data, error } = await supabase.auth.signInWithPassword({
-  email: 'admin@magixa.tech',
-  password: 'Magixa2024!',
-})
-console.log('SIGNIN_ERROR=', error ? error.message : 'none', 'HAS_SESSION=', !!data.session)
+const wrong = await supabase.auth.signInWithPassword({ email, password: 'intentionally-wrong-password' })
+console.log('WRONG_LOGIN status=', wrong.error?.status, 'hasError=', !!wrong.error)
+const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+console.log('SIGNIN_ERROR=', error ? 'yes' : 'no', 'HAS_SESSION=', !!data.session)
+if (error || !data.session) process.exit(1)
 
 function rawGet(path, cookieHeader) {
   return new Promise((resolve, reject) => {
     const req = http.request(
-      { host: 'localhost', port: 3000, path, method: 'GET', headers: cookieHeader ? { Cookie: cookieHeader } : {} },
+      { host: 'localhost', port: Number(env.E2E_APP_PORT || 3000), path, method: 'GET', headers: cookieHeader ? { Cookie: cookieHeader } : {} },
       (res) => {
         let body = ''
-        res.on('data', (c) => { body += c })
+        res.on('data', chunk => { body += chunk })
         res.on('end', () => resolve({ status: res.statusCode, location: res.headers.location ?? '(none)', body }))
       }
     )
@@ -39,14 +46,10 @@ function rawGet(path, cookieHeader) {
     req.end()
   })
 }
-
-const cookieHeader = [...jar.entries()].map(([k, v]) => `${k}=${v}`).join('; ')
-
-const dashRes = await rawGet('/dashboard', cookieHeader)
-console.log('DASHBOARD STATUS=', dashRes.status, 'HAS_SIDEBAR=', dashRes.body.includes('مركز الذكاء'))
-
-const apiNoAuth = await rawGet('/api/dashboard/stats', null)
-console.log('API_NO_AUTH STATUS=', apiNoAuth.status, 'LOCATION=', apiNoAuth.location)
-
-const apiAuth = await rawGet('/api/dashboard/stats', cookieHeader)
-console.log('API_WITH_AUTH STATUS=', apiAuth.status)
+const cookieHeader = [...jar.entries()].map(([key, value]) => `${key}=${value}`).join('; ')
+const dashboard = await rawGet('/dashboard', cookieHeader)
+console.log('DASHBOARD STATUS=', dashboard.status, 'HAS_SIDEBAR=', dashboard.body.includes('مركز الذكاء'))
+const unauthenticatedApi = await rawGet('/api/dashboard/stats', null)
+console.log('API_NO_AUTH STATUS=', unauthenticatedApi.status, 'LOCATION=', unauthenticatedApi.location)
+const authenticatedApi = await rawGet('/api/dashboard/stats', cookieHeader)
+console.log('API_WITH_AUTH STATUS=', authenticatedApi.status)

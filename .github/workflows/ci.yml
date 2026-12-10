@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main, as, security/phase-1-hardening, security/credential-cleanup]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
+      SUPABASE_SERVICE_ROLE_KEY: ci-placeholder-service-role-key
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Dependency audit report (non-blocking)
+        run: |
+          full_audit="$RUNNER_TEMP/npm-audit-full.json"
+          production_audit="$RUNNER_TEMP/npm-audit-production.json"
+          npm audit --json > "$full_audit" || true
+          npm audit --omit=dev --json > "$production_audit" || true
+          node - "$full_audit" "$production_audit" <<'NODE'
+          const fs = require('node:fs')
+          for (const [label, file] of [['all', process.argv[2]], ['production', process.argv[3]]]) {
+            const report = JSON.parse(fs.readFileSync(file, 'utf8'))
+            console.log(`AUDIT_${label.toUpperCase()}_COUNTS=` + JSON.stringify(report.metadata?.vulnerabilities ?? {}))
+            for (const [name, issue] of Object.entries(report.vulnerabilities ?? {})) {
+              const via = (issue.via ?? []).map(item => typeof item === 'string' ? item : item.title).filter(Boolean)
+              console.log(JSON.stringify({
+                scope: label,
+                package: name,
+                severity: issue.severity,
+                affected: issue.range,
+                direct: issue.isDirect,
+                fixAvailable: issue.fixAvailable ?? false,
+                via: [...new Set(via)].slice(0, 5),
+              }))
+            }
+          }
+          NODE
+      - name: Lint
+        run: npm run lint
+      - name: Type check
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Production build
+        run: npm run build
