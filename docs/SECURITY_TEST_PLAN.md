@@ -15,7 +15,7 @@ Add a test user who belongs to both Org A and Org B. Verify the chosen model exp
 ## Preconditions
 
 1. Create a disposable Supabase project with the same Postgres/Supabase major versions as production.
-2. Apply `001_initial_schema.sql`, then `002_security_hardening.sql`, `003_tenant_integrity_and_notification_grants.sql`, `004_application_table_policies.sql`, `005_lock_approval_writes_to_rpc.sql`, `006_restrict_agent_prompt_visibility.sql`, and finally `007_marketing_campaigns.sql`.
+2. Apply `001_initial_schema.sql`, then `002_security_hardening.sql`, `003_tenant_integrity_and_notification_grants.sql`, `004_application_table_policies.sql`, `005_lock_approval_writes_to_rpc.sql`, `006_restrict_agent_prompt_visibility.sql`, `007_marketing_campaigns.sql`, and finally `008_ai_usage_quotas.sql`.
 3. Create two test organizations (Org A and Org B).
 4. Create three authenticated users: A-owner (owner of Org A), A-member (member of Org A), and B-owner (owner of Org B).
 5. Ensure each user has a matching `public.profiles` row and `public.organization_members` row.
@@ -244,13 +244,20 @@ This is a test plan, not evidence that the migration has been executed or runtim
 
 ## AI endpoint authorization and usage controls
 
-The AI chat, message-generation, and lead-idea endpoints require both a valid authenticated session and membership in at least one MAGIXA organization. These routes do not expose database tools or execute external actions; they generate text only.
+The AI chat, message-generation, and lead-idea endpoints require an authenticated organization member. After request validation and before any paid provider call, they consume a persistent quota through `consume_ai_request()`. Migration 008 stores one atomic counter per organization/user: 30 configured AI requests per rolling 10-minute fixed window. The private counter table has no direct client grants; only the SECURITY DEFINER RPC can change it.
 
 | Test | Expected result |
 |---|---|
 | Anonymous caller invokes each AI endpoint | HTTP 401 |
 | Authenticated user with no organization membership invokes each AI endpoint | HTTP 403 |
-| Authenticated organization member invokes a valid AI request | Request proceeds to normal schema/provider validation |
-| Oversized chat history or invalid structured lead idea output | Rejected by request/output validation |
+| Authenticated member's first 30 configured AI requests in a 10-minute window | Allowed |
+| The 31st request in the same window | HTTP 429 with Retry-After |
+| Concurrent requests that cross the quota boundary | No more than 30 receive allowance |
+| Request after the window expires | Counter resets and request is allowed |
+| Authenticated caller directly reads/writes `ai_usage_limits` | Denied |
+| Anonymous caller invokes `consume_ai_request()` | Denied |
+| Quota RPC errors or returns malformed data | AI endpoint fails closed with HTTP 503 |
+| Invalid request rejected by Zod | Rejected before quota consumption |
+| AI provider is not configured and a demo fallback is returned | No provider quota consumed |
 
-The organization-membership gate is not a per-user rate limiter. Before public self-service or high-volume use, add shared persistent quotas/rate limits and usage monitoring so authenticated members cannot exhaust provider spend through repeated requests.
+The quota is per organization/user, shared across the three AI endpoints. It is a usage guard, not an exact cost meter; token-based budgets and spend alerts remain separate future controls.
