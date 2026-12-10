@@ -18,6 +18,7 @@ const EXPECTED_TABLES = [
   'sales_opportunities', 'communication_records', 'projects', 'tasks',
   'content_items', 'financial_transactions', 'knowledge_documents',
   'integrations', 'notifications', 'system_settings', 'marketing_campaigns',
+  'ai_usage_limits',
 ]
 
 export async function POST() {
