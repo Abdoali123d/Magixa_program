@@ -16,6 +16,7 @@ import { createOpenAI } from '@ai-sdk/openai'
 const GROQ_MODEL = 'openai/gpt-oss-120b'
 
 export function getModel(_task: 'chat' | 'fast' | 'structured' = 'chat') {
+  void _task // The current provider uses one supported model for all task types.
   // Prefer OpenAI if key exists
   if (process.env.OPENAI_API_KEY) {
     const openai = createOpenAI({ apiKey: process.env.OPENAI_API_KEY })
