@@ -53,7 +53,7 @@ npm run dev
 2. `supabase/migrations/002_security_hardening.sql` — سياسات RLS وتحسينات الأمان.
 3. `supabase/migrations/003_tenant_integrity_and_notification_grants.sql` — منع ربط سجلات بين مؤسسات مختلفة وتقييد تحديث الإشعارات.
 4. `supabase/migrations/004_application_table_policies.sql` — سياسات وصول محددة لبيانات CRM والمشروعات والمهام والمحتوى والمالية.
-5. `supabase/migrations/005_lock_approval_writes_to_rpc.sql` — منع تعديل الموافقات مباشرة وإجبار القرارات على المرور عبر RPC ذري يتحقق من الصلاحيات والهاش والانتهاء.
+5. `supabase/migrations/005_lock_approval_writes_to_rpc.sql` — منع تعديل الموافقات مباشرة وإجبار القرارات على المرور عبر RPC ذري يتحقق من الصلاحيات والهاش والانتهاء.\n6. `supabase/migrations/006_restrict_agent_prompt_visibility.sql` — قصر قراءة تعليمات الوكلاء وأدواتهم على المالك والمدير.
 
 **تنبيه:** لا تطبّق migrations على قاعدة الإنتاج قبل أخذ نسخة احتياطية واجتياز `docs/SECURITY_TEST_PLAN.md` على مشروع Supabase تجريبي. وجود ملفات migration في المستودع لا يعني أنها طُبّقت على قاعدة البيانات.
 
@@ -137,7 +137,7 @@ src/
 - Soft delete لـ leads, projects, tasks, customers, knowledge docs
 - Migration 003 تضيف تحققًا من انتماء العلاقات والمستخدمين للمؤسسة نفسها، وتمنح المستخدم المصادق صلاحية تحديث `notifications.is_read` فقط
 - Migration 004 تضيف سياسات وصول صريحة للجداول الأساسية؛ المحتوى يظل في حالتي المسودة/المراجعة حتى ربط مسار موافقة موثوق.
-- Migration 005 تمنع تحديث حالة الموافقة أو إنشاء قرار مباشرة من العميل؛ التغيير يمر عبر `decide_approval_request` فقط.
+- Migration 005 تمنع تحديث حالة الموافقة أو إنشاء قرار مباشرة من العميل؛ التغيير يمر عبر `decide_approval_request` فقط.\n- Migration 006 تمنع أعضاء المؤسسة العاديين من قراءة `system_prompt` و`allowed_tools` الخاصة بالوكلاء؛ الإدارة فقط لها وصول مباشر.
 
 ---
 
