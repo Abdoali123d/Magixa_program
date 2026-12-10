@@ -76,8 +76,25 @@ export function AgentsRegistry() {
   }, [])
 
   useEffect(() => {
-    void loadRegistry()
-  }, [loadRegistry])
+    let active = true
+
+    fetch('/api/agents', { cache: 'no-store' })
+      .then(async response => {
+        const payload = await response.json()
+        if (!response.ok) throw new Error(payload.error ?? 'تعذر تحميل سجل الوكلاء')
+        if (active) setData(payload as RegistryResponse)
+      })
+      .catch(err => {
+        if (active) setError(err instanceof Error ? err.message : 'حدث خطأ غير متوقع')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   async function toggleAgent(agent: Agent) {
     const nextStatus = agent.status === 'active' ? 'disabled' : 'active'
