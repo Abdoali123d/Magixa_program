@@ -17,11 +17,11 @@ describe('AI provider selection', () => {
     expect(getModel()).toBeNull()
   })
 
-  it('uses Groq when only GROQ_API_KEY is set', () => {
+  it('uses Groq GPT-OSS when only GROQ_API_KEY is set', () => {
     vi.stubEnv('GROQ_API_KEY', 'test-groq-key')
 
     expect(isAIConfigured()).toBe(true)
-    expect(getProviderName()).toBe('Groq Llama 3.3')
+    expect(getProviderName()).toBe('Groq GPT-OSS 120B')
     expect(getModel()).not.toBeNull()
     expect(getModel('fast')).not.toBeNull()
     expect(getModel('structured')).not.toBeNull()
