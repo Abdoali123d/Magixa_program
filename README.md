@@ -5,7 +5,7 @@ Project description: MAGIXA AI is an AI-powered company management system built 
 ## Prerequisites
 
 - Node.js 22
-- pm
+- npm
 - Supabase account
 
 ## Local Setup
