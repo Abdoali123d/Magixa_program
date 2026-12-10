@@ -1,145 +1,36 @@
-# MAGIXA AI — نظام التشغيل الذكي
+# MAGIXA AI
 
-نظام إدارة شركة MAGIXA المدعوم بالذكاء الاصطناعي.
+Project description: MAGIXA AI is an AI-powered company management system built with Next.js and Supabase.
 
----
+## Prerequisites
 
-## 🚀 بدء التشغيل الآن
+- Node.js 22
+- pm
+- Supabase account
+
+## Local Setup
 
 ```bash
+npm ci
+cp .env.example .env.local
 npm run dev
-# → http://localhost:3000
 ```
 
-**البيانات الافتراضية:**
-```
-البريد:    admin@magixa.tech
-كلمة المرور: Magixa2024!
-```
+## Security
 
-> ⚠️ هذه بيانات افتراضية للتجربة المحلية فقط — غيّر كلمة المرور فورًا بعد أول تسجيل دخول ولا تشاركها.
+`SUPABASE_SERVICE_ROLE_KEY` and provider API keys (GROQ_API_KEY, OPENAI_API_KEY) are **server-only** and must never be committed to the repository.
 
----
+## SQL Migrations
 
-## ✅ حالة المشروع
+SQL migrations 001 then 002 must be applied **in order** after a backup. Run them first on a test project before applying to production.
 
-| الوحدة | الحالة | ملاحظة |
-|--------|--------|--------|
-| Login / Auth | ✅ يعمل | Supabase Auth متصل |
-| Dashboard | ✅ يعمل | إحصاء حقيقي من DB |
-| CRM — Leads | ✅ يعمل | CRUD + كشف تكرار |
-| CRM — Customers | ✅ يعمل | CRUD كامل |
-| Leads Research | ✅ يعمل | يتطلب OpenAI API |
-| Sales Pipeline | ✅ يعمل | Kanban + قيم |
-| Sales Messages | ✅ يعمل | توليد AI + demo fallback |
-| Marketing | ✅ يعمل | استراتيجية + حملات |
-| Content Calendar | ✅ يعمل | CRUD + نشر محمي |
-| Projects | ✅ يعمل | CRUD + progress |
-| Tasks Kanban | ✅ يعمل | Drag & drop |
-| Finance | ✅ يعمل | CRUD + CSV export |
-| Knowledge Base | ✅ يعمل | بحث + سرية |
-| Approvals Center | ✅ يعمل | Hash integrity check |
-| Team | ✅ يعمل | Roles + invitations |
-| AI Command Center | ✅ يعمل | يتطلب OpenAI API |
-| Agents Registry | ✅ يعمل | 15 وكيل مسجل |
-| Reports | ✅ يعمل | بيانات حقيقية |
-| Integrations | ✅ يعمل | حالة حقيقية |
-| Settings | ✅ يعمل | Org + AI + Security |
-| Development / QA | ✅ يعمل | مساعد كود + فحوصات أمان حقيقية عبر API |
+## Commands
 
----
+- `npm run lint` — Run linter
+- `npm run typecheck` — Run TypeScript type checking
+- `npm test` — Run tests
+- `npm run build` — Build for production
 
-## 🗄️ قاعدة البيانات
+## Status
 
-**Supabase Project:** `hvtbzxfwgecjqpsokvwg`
-
-Schema: `supabase/migrations/001_initial_schema.sql`
-
----
-
-## ⚙️ الإعداد
-
-### متغيرات البيئة (`.env.local`)
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://hvtbzxfwgecjqpsokvwg.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGci...
-SUPABASE_SERVICE_ROLE_KEY=eyJhbGci...
-GROQ_API_KEY=gsk_...  # المزود الافتراضي (مجاني)
-OPENAI_API_KEY=sk-...  # اختياري — يُفضَّل على Groq عند توفره
-```
-
-### لإنشاء مستخدم جديد
-
-```bash
-npm run setup
-```
-
----
-
-## 🏗️ هيكل المشروع
-
-```
-src/
-├── app/
-│   ├── (auth)/login          # Login page
-│   ├── (dashboard)/          # جميع صفحات النظام (19 صفحة)
-│   └── api/                  # REST APIs
-│       ├── ai/               # Chat, Research, Messages
-│       ├── approvals/        # Approval engine
-│       ├── content/          # Content items
-│       ├── crm/              # Leads + Customers
-│       ├── dashboard/        # Stats
-│       ├── finance/          # Transactions
-│       ├── integrations/     # Integrations status
-│       ├── knowledge/        # Knowledge docs
-│       ├── projects/         # Projects CRUD
-│       ├── reports/          # Analytics
-│       ├── sales/            # Opportunities
-│       ├── settings/         # Org settings
-│       ├── tasks/            # Tasks CRUD
-│       └── team/             # Members + Invitations
-├── components/
-│   ├── ui/                   # Button, Card, Badge, Input...
-│   ├── layout/               # Sidebar, Header
-│   ├── dashboard/            # Dashboard content
-│   ├── agents/               # AI Command + Registry
-│   ├── approvals/            # Approvals center
-│   ├── content/              # Content calendar
-│   ├── crm/                  # CRM views
-│   ├── finance/              # Finance views
-│   ├── integrations/         # Integrations view
-│   ├── knowledge/            # Knowledge base
-│   ├── marketing/            # Marketing view
-│   ├── projects/             # Projects views
-│   ├── reports/              # Reports view
-│   ├── sales/                # Sales view
-│   ├── settings/             # Settings view
-│   ├── tasks/                # Tasks Kanban
-│   └── team/                 # Team view
-├── lib/
-│   ├── db/                   # Database access layer
-│   ├── supabase/             # Client + Server + Middleware
-│   └── utils.ts              # Helpers
-└── types/index.ts            # TypeScript types
-```
-
----
-
-## 🔐 الأمان
-
-- Supabase Auth + Row-Level Security على كل جدول
-- Approval Engine مع SHA-256 parameter integrity
-- Finance محمية بـ admin role
-- لا secrets في الكود — `.env.local` فقط
-- Soft delete لـ leads, projects, tasks, customers, knowledge docs
-
----
-
-## 📋 المرحلة القادمة
-
-- [ ] Development Agent (GitHub integration)
-- [x] QA Agent (فحوصات أمان تلقائية + اختبارات Vitest)
-- [ ] WhatsApp integration (via Meta Business API)
-- [ ] Email notifications (SMTP/Resend)
-- [ ] Advanced reports with charts
+This repo is in development. Features require verification before production use.
