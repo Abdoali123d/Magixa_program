@@ -23,7 +23,6 @@ export async function GET() {
     return NextResponse.json({ error: 'تعذر التحقق من صلاحيات المؤسسة.' }, { status: 503 })
   }
 
-  const isAdmin = ['owner', 'admin'].includes(membership.role)
   const { data, error } = await supabase
     .from('marketing_campaigns')
     .select('id, name, objective, platform, status, start_date, end_date, notes, created_at, updated_at, created_by')
