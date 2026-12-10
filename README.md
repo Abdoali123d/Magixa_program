@@ -11,13 +11,7 @@ npm run dev
 # → http://localhost:3000
 ```
 
-**البيانات الافتراضية:**
-```
-البريد:    admin@magixa.tech
-كلمة المرور: Magixa2024!
-```
-
-> ⚠️ هذه بيانات افتراضية للتجربة المحلية فقط — غيّر كلمة المرور فورًا بعد أول تسجيل دخول ولا تشاركها.
+**حساب الدخول:** أنشئ حسابًا خاصًا بك باستخدام `npm run setup`. لا توجد بيانات دخول افتراضية أو كلمات مرور مشتركة داخل المستودع.
 
 ---
 
@@ -62,11 +56,11 @@ Schema: `supabase/migrations/001_initial_schema.sql`
 ### متغيرات البيئة (`.env.local`)
 
 ```env
-NEXT_PUBLIC_SUPABASE_URL=https://hvtbzxfwgecjqpsokvwg.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGci...
-SUPABASE_SERVICE_ROLE_KEY=eyJhbGci...
-GROQ_API_KEY=gsk_...  # المزود الافتراضي (مجاني)
-OPENAI_API_KEY=sk-...  # اختياري — يُفضَّل على Groq عند توفره
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
+SUPABASE_SERVICE_ROLE_KEY=YOUR_SUPABASE_SECRET_SERVICE_ROLE_KEY
+GROQ_API_KEY=
+OPENAI_API_KEY=
 ```
 
 ### لإنشاء مستخدم جديد
