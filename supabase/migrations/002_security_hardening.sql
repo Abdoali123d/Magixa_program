@@ -120,6 +120,15 @@ CREATE POLICY "admins_delete_org_invitations"
   ON public.invitations FOR DELETE
   USING (organization_id = public.get_user_org_id() AND public.get_user_role(organization_id) IN ('owner', 'admin'));
 
+-- Audit entries must be attributed to the authenticated actor.
+DROP POLICY IF EXISTS "system_insert_audit" ON public.audit_logs;
+CREATE POLICY "users_insert_own_org_audit"
+  ON public.audit_logs FOR INSERT
+  WITH CHECK (
+    organization_id = public.get_user_org_id()
+    AND actor_id = auth.uid()
+  );
+
 -- Contacts and sales records are limited to the caller's organization.
 DROP POLICY IF EXISTS "members_manage_org_contacts" ON public.contacts;
 CREATE POLICY "members_manage_org_contacts"
