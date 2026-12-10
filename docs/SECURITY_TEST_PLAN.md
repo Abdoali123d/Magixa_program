@@ -15,7 +15,7 @@ Add a test user who belongs to both Org A and Org B. Verify the chosen model exp
 ## Preconditions
 
 1. Create a disposable Supabase project with the same Postgres/Supabase major versions as production.
-2. Apply `001_initial_schema.sql`, then `002_security_hardening.sql`, `003_tenant_integrity_and_notification_grants.sql`, and `004_application_table_policies.sql`.
+2. Apply `001_initial_schema.sql`, then `002_security_hardening.sql`, `003_tenant_integrity_and_notification_grants.sql`, `004_application_table_policies.sql`, and `005_lock_approval_writes_to_rpc.sql`.
 3. Create two test organizations (Org A and Org B).
 4. Create three authenticated users: A-owner (owner of Org A), A-member (member of Org A), and B-owner (owner of Org B).
 5. Ensure each user has a matching `public.profiles` row and `public.organization_members` row.
@@ -142,6 +142,19 @@ ROLLBACK;
 
 For a negative write test, execute the write inside a transaction and verify that Postgres raises an RLS/permission error. Roll back. Do not disable RLS to make a test pass.
 
+## Approval write-path hardening (migration 005)
+
+| Test | Expected result |
+|---|---|
+| Authenticated owner/admin directly updates `approval_requests.status` | Denied by table privileges |
+| Authenticated owner/admin directly inserts `approval_decisions` | Denied by table privileges |
+| Authenticated owner/admin calls `decide_approval_request` with exact hash on a pending, unexpired request | Allowed; status and decision row commit atomically |
+| Member, anonymous, or cross-organization caller invokes the RPC | Denied |
+| Expired request is submitted through the API | HTTP 410; API does not perform a direct status UPDATE |
+| Two concurrent decisions for one request | Exactly one succeeds |
+
+Migration 005 makes the RPC SECURITY DEFINER. In the disposable database, verify its owner is the trusted migration/database owner, its fixed `search_path` is intact, and only `authenticated` has EXECUTE. Do not grant authenticated users direct UPDATE on approval_requests or INSERT on approval_decisions. Expired requests may retain database status `pending` until a trusted cleanup job is added; the expiry timestamp remains authoritative and the RPC rejects them.
+
 ## Approval RPC tests
 
 Seed a pending Org A request with a future (or null) expires_at and a known parameters_hash. Call:
@@ -182,7 +195,7 @@ Confirm all 23 application tables listed in migration 002 have RLS enabled. Revi
 ## Release gate
 
 Do not mark this migration production-ready until:
-- Migrations 001–004 have been applied to a disposable Supabase project in order, and all tests have recorded evidence.
+- Migrations 001–005 have been applied to a disposable Supabase project in order, and all tests have recorded evidence.
 - Cross-organization reads and writes are denied, including child-row foreign-key references and cross-org user assignments.
 - Finance, invitations, integrations, settings, confidential knowledge, notifications (including column-level UPDATE grants), and approval decisions enforce intended roles.
 - Every surviving legacy and new RLS policy has been reviewed.
