@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Bot, MapPin, Sparkles, Lightbulb, Info } from 'lucide-react'
+import { Bot, MapPin, Lightbulb, Info } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
