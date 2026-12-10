@@ -15,7 +15,7 @@ Add a test user who belongs to both Org A and Org B. Verify the chosen model exp
 ## Preconditions
 
 1. Create a disposable Supabase project with the same Postgres/Supabase major versions as production.
-2. Apply `001_initial_schema.sql`, then `002_security_hardening.sql`.
+2. Apply `001_initial_schema.sql`, then `002_security_hardening.sql`, then `003_tenant_integrity_and_notification_grants.sql`.
 3. Create two test organizations (Org A and Org B).
 4. Create three authenticated users: A-owner (owner of Org A), A-member (member of Org A), and B-owner (owner of Org B).
 5. Ensure each user has a matching `public.profiles` row and `public.organization_members` row.
@@ -66,6 +66,45 @@ Static schema review must confirm that these invariants are enforced by composit
 ## Notification field integrity (additional release blocker)
 
 The notification UPDATE policy scopes rows to the authenticated user's own organization, but row-level policy checks alone do not restrict which columns that user can change. Verify the effective table and column grants. The intended client operation is marking a notification as read; changing its title, body, link, owner, organization, or creation timestamp should not be possible. If current grants allow those changes, restrict UPDATE to the `is_read` column and verify the application still works.
+
+## Tenant-reference and notification-grant tests (migration 003)
+
+After applying migration 003 in the disposable project, test all of the following as A-member using valid Org B identifiers. Each cross-tenant write must fail with a foreign-key/constraint error; same-organization references must continue to work.
+
+| Test | Expected result |
+|---|---|
+| Create/update an Org A contact referencing an Org B customer or lead | Denied |
+| Create/update an Org A opportunity referencing an Org B lead or customer | Denied |
+| Create/update an Org A communication record referencing an Org B lead, customer, or contact | Denied |
+| Create/update an Org A project referencing an Org B customer | Denied |
+| Create/update an Org A task referencing an Org B project or parent task | Denied |
+| Create/update an Org A finance transaction referencing an Org B project | Denied |
+| Create/update an Org A agent execution referencing an Org B agent | Denied |
+| Create/update an Org A approval referencing an Org B agent or execution | Denied |
+| Create/update an Org A audit row referencing an Org B agent | Denied |
+| Assign or attribute an Org A lead/task/content/finance/communication/invitation/approval/execution/audit row to a user who belongs only to Org B | Denied |
+| Create/update the same records with same-organization parent and member references | Allowed, subject to the table's RLS role policy |
+| Authenticated user updates own notification `is_read` | Allowed |
+| Authenticated user updates notification title/body/link/user_id/organization_id/created_at | Denied by column privileges |
+| Anonymous user updates notification | Denied |
+
+The migration uses SECURITY DEFINER trigger functions with a fixed `search_path`; inspect their owners and definitions in the disposable database. Confirm that trigger functions are not directly executable by `PUBLIC`, `anon`, or `authenticated`, while triggers still execute for normal writes. Existing foreign keys remain responsible for referential existence and ON DELETE behavior.
+
+Check effective privileges as an administrator:
+
+```sql
+SELECT grantee, table_name, privilege_type, is_grantable
+FROM information_schema.table_privileges
+WHERE table_schema = 'public' AND table_name = 'notifications'
+ORDER BY grantee, privilege_type;
+
+SELECT grantee, table_name, column_name, privilege_type, is_grantable
+FROM information_schema.column_privileges
+WHERE table_schema = 'public' AND table_name = 'notifications'
+ORDER BY grantee, column_name, privilege_type;
+```
+
+Verify that `authenticated` has column-level UPDATE on `is_read` only and no table-level UPDATE grant. Confirm the normal notification read/mark-as-read UI still works after this privilege change.
 
 ## Simulating an authenticated user
 
