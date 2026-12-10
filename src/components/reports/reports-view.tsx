@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import { BarChart3, TrendingUp, Users, FolderKanban, Wallet, Bot, Loader2 } from 'lucide-react'
 import { formatCurrency, formatDate } from '@/lib/utils'
 
@@ -21,23 +21,34 @@ export function ReportsView() {
   const [loadError, setLoadError] = useState(false)
   const [dataPeriod, setDataPeriod] = useState<'all' | '30d' | '7d' | null>(null)
 
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/reports?period=${period}`)
-      if (!res.ok) throw new Error('Report request failed')
-      const d = await res.json()
-      setData(d.report ?? null)
-      setLoadError(false)
-    } catch {
-      setData(null)
-      setLoadError(true)
-    } finally {
-      setDataPeriod(period)
-      setLoading(false)
+  useEffect(() => {
+    let active = true
+
+    fetch(`/api/reports?period=${period}`)
+      .then(async response => {
+        if (!response.ok) throw new Error('Report request failed')
+        return response.json()
+      })
+      .then(result => {
+        if (!active) return
+        setData(result.report ?? null)
+        setLoadError(false)
+        setDataPeriod(period)
+      })
+      .catch(() => {
+        if (!active) return
+        setData(null)
+        setLoadError(true)
+        setDataPeriod(period)
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => {
+      active = false
     }
   }, [period])
-
-  useEffect(() => { load() }, [load])
 
   if (loading || dataPeriod !== period) return (
     <div className="flex justify-center py-20">
