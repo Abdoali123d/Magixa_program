@@ -15,7 +15,7 @@ Add a test user who belongs to both Org A and Org B. Verify the chosen model exp
 ## Preconditions
 
 1. Create a disposable Supabase project with the same Postgres/Supabase major versions as production.
-2. Apply `001_initial_schema.sql`, then `002_security_hardening.sql`, `003_tenant_integrity_and_notification_grants.sql`, `004_application_table_policies.sql`, `005_lock_approval_writes_to_rpc.sql`, `006_restrict_agent_prompt_visibility.sql`, `007_marketing_campaigns.sql`, and finally `008_ai_usage_quotas.sql`.
+2. Apply `001_initial_schema.sql`, then `002_security_hardening.sql`, `003_tenant_integrity_and_notification_grants.sql`, `004_application_table_policies.sql`, `005_lock_approval_writes_to_rpc.sql`, `006_restrict_agent_prompt_visibility.sql`, `007_marketing_campaigns.sql`, `008_ai_usage_quotas.sql`, `009_seed_specialist_agents.sql`, and finally `010_agent_history_privacy_and_helper_grants.sql`.
 3. Create two test organizations (Org A and Org B).
 4. Create three authenticated users: A-owner (owner of Org A), A-member (member of Org A), and B-owner (owner of Org B).
 5. Ensure each user has a matching `public.profiles` row and `public.organization_members` row.
@@ -43,12 +43,51 @@ Add a test user who belongs to both Org A and Org B. Verify the chosen model exp
 | A-member reads or changes another user's notifications | Denied |
 | A-member inserts an audit row attributed to another user or organization | Denied |
 | A-member attempts to insert or modify agent system/assistant/tool messages or tool results | Denied |
+| A-member reads own agent execution history | Allowed |
+| A-member reads another member's execution by known UUID | Zero rows / denied |
+| A-member reads messages for another member's execution by known UUID | Zero rows / denied |
+| A-member inserts, updates, or deletes agent executions/messages directly | Denied; trusted server route only |
+| A-owner/admin reads all organization agent executions and transcripts | Allowed |
 | A-member attempts an approval decision | Denied |
 | A-owner approves pending Org A request with matching hash | Status changes and one decision is recorded |
 | A-owner approves with stale hash or expired request | Rejected; no decision row |
 | Two concurrent owner decisions on one pending request | Exactly one succeeds; one decision row exists |
 | Anonymous caller invokes decision/security-health RPC | Denied |
 | User with two memberships | Matches the explicitly selected single-org or multi-org model |
+
+## Agent execution history privacy (migration 010)
+
+Agent execution rows contain prompts and operational metadata; message rows contain user and assistant transcripts. The intended visibility is private to the initiating member, with owner/admin oversight across the organization. The web API's service-role read is explicitly filtered for members, and direct PostgREST reads must enforce the same boundary through RLS.
+
+Only the authenticated server-side chat route may create or update execution/message records after verifying the signed-in user, organization membership, agent status, and agent role. The browser's authenticated role must not insert, update, or delete these records.
+
+| Test | Expected result |
+|---|---|
+| A-member selects own execution | Allowed |
+| A-member selects another A-member's execution by known UUID | Zero rows / denied |
+| A-member selects messages belonging to another A-member's execution | Zero rows / denied |
+| A-member inserts, updates, or deletes execution/message rows directly | Denied |
+| A-owner/admin selects any Org A execution and transcript | Allowed |
+| Service-role chat route creates and completes a validated execution | Allowed |
+| Anonymous calls `get_user_org_id()` or `get_user_role(uuid)` | Execute denied |
+| Authenticated RLS policies call `get_user_org_id()` and `get_user_role(uuid)` | Execute allowed |
+| `update_updated_at()` has a fixed `search_path` | Confirmed in `pg_proc.proconfig` |
+
+Inspect helper grants and function configuration as a database administrator:
+
+```sql
+SELECT
+  p.proname,
+  p.prosecdef,
+  p.proconfig,
+  has_function_privilege('anon', p.oid, 'EXECUTE') AS anon_can_execute,
+  has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authenticated_can_execute
+FROM pg_proc AS p
+JOIN pg_namespace AS n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public'
+  AND p.proname IN ('get_user_org_id', 'get_user_role', 'update_updated_at')
+ORDER BY p.proname;
+```
 
 ## Cross-tenant relationship integrity (additional release blocker)
 
@@ -231,7 +270,7 @@ Confirm all 23 application tables listed in migration 002 have RLS enabled. Revi
 ## Release gate
 
 Do not mark this migration production-ready until:
-- Migrations 001–006 have been applied to a disposable Supabase project in order, and all tests have recorded evidence.
+- Migrations 001–010 have been applied to a disposable Supabase project in order, and all tests have recorded evidence.
 - Cross-organization reads and writes are denied, including child-row foreign-key references and cross-org user assignments.
 - Finance, invitations, integrations, settings, confidential knowledge, notifications (including column-level UPDATE grants), and approval decisions enforce intended roles.
 - Every surviving legacy and new RLS policy has been reviewed.
