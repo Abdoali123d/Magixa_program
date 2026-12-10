@@ -1,0 +1,89 @@
+# Supabase security hardening — pre-production test plan
+
+This plan is separate from migration execution. Do not run the hardening migration against production until every test below passes in a disposable Supabase project.
+
+## Preconditions
+
+1. Create a disposable Supabase project with the same Postgres/Supabase major versions as production.
+2. Apply `001_initial_schema.sql`, then `002_security_hardening.sql`.
+3. Create two test organizations (Org A and Org B).
+4. Create three authenticated users: A-owner (owner of Org A), A-member (member of Org A), and B-owner (owner of Org B).
+5. Ensure each user has a matching `public.profiles` row and `public.organization_members` row.
+6. Seed disposable rows in all application tables, including finance, invitations, approvals, agents, executions, messages, integrations, notifications, and settings.
+7. Use only disposable data. Never use real customer data or production credentials.
+
+## Required role and tenant-isolation matrix
+
+| Test | Expected result |
+|---|---|
+| A-owner and A-member query Org A | Only Org A rows are visible |
+| A-owner/A-member query Org B rows by known UUID | Zero rows; no cross-tenant data |
+| B-owner queries Org A rows | Zero rows |
+| A-member reads or creates invitations | Denied / zero rows |
+| A-member updates organization settings | Denied |
+| A-member reads or changes integrations | Denied |
+| A-member reads or changes system settings | Denied |
+| A-member reads confidential knowledge docs | Denied |
+| A-member reads non-confidential Org A knowledge docs | Allowed |
+| A-member reads Org A finance | Denied |
+| A-owner reads Org A finance | Allowed |
+| A-member reads own notifications | Allowed |
+| A-member reads another user's notifications | Denied |
+| A-member inserts audit row attributed to another user or organization | Denied |
+| A-member attempts an approval decision | Denied |
+| A-owner approves pending Org A request with matching hash | Status changes and one decision is recorded |
+| A-owner approves with stale hash or expired request | Rejected; no decision row |
+| Two concurrent owner decisions on one pending request | Exactly one succeeds; one decision row exists |
+| Anonymous caller invokes decision/security-health RPC | Denied |
+
+## Simulating an authenticated user
+
+Run each test in a separate transaction in the SQL editor, replacing the UUID with the relevant test user's auth.users ID. The role switch is essential: running as the SQL editor's postgres role bypasses RLS and does not test policies.
+
+```sql
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '<AUTH_USER_UUID>', true);
+SELECT auth.uid();
+SELECT id, organization_id FROM public.leads;
+ROLLBACK;
+```
+
+For a negative write test, execute the write inside a transaction and verify that Postgres raises an RLS/permission error. Roll back. Do not disable RLS to make a test pass.
+
+## Approval RPC tests
+
+Seed a pending Org A request with a future (or null) expires_at and a known parameters_hash. Call:
+
+```sql
+SELECT * FROM public.decide_approval_request(
+  '<APPROVAL_REQUEST_UUID>', 'approved',
+  'Disposable test approval', '<EXACT_PARAMETERS_HASH>'
+);
+```
+
+Verify the request status becomes approved and exactly one matching row exists in approval_decisions. Repeat with a stale hash and an expired request; both must fail without inserting a decision. For concurrency, run two calls for the same pending request simultaneously from independent authenticated sessions. Exactly one call should succeed.
+
+## Structural checks
+
+Run as a database administrator in the disposable project:
+
+```sql
+SELECT tablename, rowsecurity FROM pg_tables
+WHERE schemaname = 'public' ORDER BY tablename;
+
+SELECT c.relname AS table_name, COUNT(p.polname)::int AS policy_count
+FROM pg_class c LEFT JOIN pg_policy p ON p.polrelid = c.oid
+WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+GROUP BY c.relname ORDER BY c.relname;
+
+SELECT * FROM public.get_security_health();
+```
+
+Confirm all 23 application tables listed in migration 002 have RLS enabled. Review policies individually; a nonzero policy count alone does not prove access is correct.
+
+## Release gate
+
+Do not mark this migration production-ready until all tests have recorded evidence; cross-organization reads and writes are denied; finance, invitations, integrations, settings, confidential knowledge, and approval decisions enforce intended roles; concurrent approval testing proves one winner; a production backup and rollback procedure are documented; and the exposed Supabase service-role and Groq credentials have been rotated and old credentials revoked.
+
+This is a test plan, not evidence that the migration has been executed or runtime behavior has passed.
