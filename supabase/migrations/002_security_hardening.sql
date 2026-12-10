@@ -254,6 +254,28 @@ CREATE POLICY "members_manage_org_agent_messages"
     )
   );
 
+-- Notifications are private to the authenticated user AND the resolved organization.
+-- Replace the legacy user_id-only FOR ALL policy: it did not enforce tenant scope.
+DROP POLICY IF EXISTS "members_see_own_notifications" ON public.notifications;
+DROP POLICY IF EXISTS "members_read_own_org_notifications" ON public.notifications;
+DROP POLICY IF EXISTS "members_update_own_org_notifications" ON public.notifications;
+CREATE POLICY "members_read_own_org_notifications"
+  ON public.notifications FOR SELECT
+  USING (
+    user_id = auth.uid()
+    AND organization_id = public.get_user_org_id()
+  );
+CREATE POLICY "members_update_own_org_notifications"
+  ON public.notifications FOR UPDATE
+  USING (
+    user_id = auth.uid()
+    AND organization_id = public.get_user_org_id()
+  )
+  WITH CHECK (
+    user_id = auth.uid()
+    AND organization_id = public.get_user_org_id()
+  );
+
 -- Integration credentials and system settings are admin-only.
 DROP POLICY IF EXISTS "admins_manage_org_integrations" ON public.integrations;
 CREATE POLICY "admins_manage_org_integrations"
