@@ -19,26 +19,27 @@ export function ReportsView() {
   const [loading, setLoading] = useState(true)
   const [period, setPeriod] = useState<'all' | '30d' | '7d'>('all')
   const [loadError, setLoadError] = useState(false)
+  const [dataPeriod, setDataPeriod] = useState<'all' | '30d' | '7d' | null>(null)
 
   const load = useCallback(async () => {
-    setLoading(true)
-    setLoadError(false)
     try {
       const res = await fetch(`/api/reports?period=${period}`)
       if (!res.ok) throw new Error('Report request failed')
       const d = await res.json()
       setData(d.report ?? null)
+      setLoadError(false)
     } catch {
       setData(null)
       setLoadError(true)
     } finally {
+      setDataPeriod(period)
       setLoading(false)
     }
   }, [period])
 
   useEffect(() => { load() }, [load])
 
-  if (loading) return (
+  if (loading || dataPeriod !== period) return (
     <div className="flex justify-center py-20">
       <Loader2 className="h-8 w-8 animate-spin text-cyan-500" />
     </div>
