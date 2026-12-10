@@ -78,7 +78,7 @@ LANGUAGE SQL
 SECURITY DEFINER
 STABLE
 SET search_path = pg_catalog, public
-AS $
+AS $function$
   SELECT
     expected.table_name::TEXT,
     COALESCE(c.relrowsecurity, false) AS rls_enabled,
@@ -97,7 +97,7 @@ AS $
   LEFT JOIN pg_policy AS p ON p.polrelid = c.oid
   GROUP BY expected.table_name, c.relrowsecurity
   ORDER BY expected.table_name;
-$;
+$function$;
 
 REVOKE ALL ON FUNCTION public.get_security_health() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_security_health() TO authenticated;
