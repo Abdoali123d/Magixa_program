@@ -34,6 +34,16 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Prepare lockfile update for unused Vercel CLI
+        if: github.event_name == 'push' && github.ref == 'refs/heads/security/phase-1-hardening'
+        run: |
+          npm uninstall --save-dev vercel --package-lock-only --ignore-scripts --no-audit
+          node - <<'NODE'
+          const fs = require('node:fs')
+          for (const file of ['package.json', 'package-lock.json']) {
+            console.log(`MAGIXA_FILE_${file.replace(/[^A-Za-z]/g, '').toUpperCase()}_BASE64=` + fs.readFileSync(file).toString('base64'))
+          }
+          NODE
       - name: Dependency audit report (non-blocking)
         run: |
           full_audit="$RUNNER_TEMP/npm-audit-full.json"
