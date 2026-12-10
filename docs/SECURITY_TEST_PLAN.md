@@ -161,9 +161,9 @@ Confirm all 23 application tables listed in migration 002 have RLS enabled. Revi
 ## Release gate
 
 Do not mark this migration production-ready until:
-- All tests have recorded evidence.
-- Cross-organization reads and writes are denied.
-- Finance, invitations, integrations, settings, confidential knowledge, notifications, and approval decisions enforce intended roles.
+- Migrations 001, 002, and 003 have been applied to a disposable Supabase project in order, and all tests have recorded evidence.
+- Cross-organization reads and writes are denied, including child-row foreign-key references and cross-org user assignments.
+- Finance, invitations, integrations, settings, confidential knowledge, notifications (including column-level UPDATE grants), and approval decisions enforce intended roles.
 - Every surviving legacy and new RLS policy has been reviewed.
 - Concurrent approval testing proves one winner.
 - The single-org vs multi-org model is decided and tested.
