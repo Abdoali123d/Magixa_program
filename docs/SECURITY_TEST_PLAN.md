@@ -82,13 +82,14 @@ After applying migration 003 in the disposable project, test all of the followin
 | Create/update an Org A agent execution referencing an Org B agent | Denied |
 | Create/update an Org A approval referencing an Org B agent or execution | Denied |
 | Create/update an Org A audit row referencing an Org B agent | Denied |
-| Assign or attribute an Org A lead/task/content/finance/communication/invitation/approval/execution/audit row to a user who belongs only to Org B | Denied |
+| Assign or attribute an Org A lead/opportunity/task/content/finance/communication/invitation/member/knowledge/settings/approval/execution/audit row to a user who belongs only to Org B | Denied |
+| Create/update an Org A approval decision authored by a user who belongs only to Org B | Denied |
 | Create/update the same records with same-organization parent and member references | Allowed, subject to the table's RLS role policy |
 | Authenticated user updates own notification `is_read` | Allowed |
 | Authenticated user updates notification title/body/link/user_id/organization_id/created_at | Denied by column privileges |
 | Anonymous user updates notification | Denied |
 
-The migration uses SECURITY DEFINER trigger functions with a fixed `search_path`; inspect their owners and definitions in the disposable database. Confirm that trigger functions are not directly executable by `PUBLIC`, `anon`, or `authenticated`, while triggers still execute for normal writes. Existing foreign keys remain responsible for referential existence and ON DELETE behavior.
+The migration uses SECURITY DEFINER trigger functions with a fixed `search_path`; it validates approval-decision authors through the parent approval request because that child table has no `organization_id` column. inspect their owners and definitions in the disposable database. Confirm that trigger functions are not directly executable by `PUBLIC`, `anon`, or `authenticated`, while triggers still execute for normal writes. Existing foreign keys remain responsible for referential existence and ON DELETE behavior.
 
 Check effective privileges as an administrator:
 
