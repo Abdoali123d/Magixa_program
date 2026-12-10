@@ -22,6 +22,7 @@ export async function resolveOrgId(
     .from('organization_members')
     .select('organization_id')
     .eq('user_id', userId)
+    .order('joined_at', { ascending: true })
     .limit(1)
     .maybeSingle()
   return data?.organization_id ?? null
