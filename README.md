@@ -52,6 +52,7 @@ npm run dev
 1. `supabase/migrations/001_initial_schema.sql` — الجداول الأساسية.
 2. `supabase/migrations/002_security_hardening.sql` — سياسات RLS وتحسينات الأمان.
 3. `supabase/migrations/003_tenant_integrity_and_notification_grants.sql` — منع ربط سجلات بين مؤسسات مختلفة وتقييد تحديث الإشعارات.
+4. `supabase/migrations/004_application_table_policies.sql` — سياسات وصول محددة لبيانات CRM والمشروعات والمهام والمحتوى والمالية.
 
 **تنبيه:** لا تطبّق migrations على قاعدة الإنتاج قبل أخذ نسخة احتياطية واجتياز `docs/SECURITY_TEST_PLAN.md` على مشروع Supabase تجريبي. وجود ملفات migration في المستودع لا يعني أنها طُبّقت على قاعدة البيانات.
 
@@ -134,6 +135,7 @@ src/
 - لا secrets في الكود — `.env.local` فقط
 - Soft delete لـ leads, projects, tasks, customers, knowledge docs
 - Migration 003 تضيف تحققًا من انتماء العلاقات والمستخدمين للمؤسسة نفسها، وتمنح المستخدم المصادق صلاحية تحديث `notifications.is_read` فقط
+- Migration 004 تضيف سياسات وصول صريحة للجداول الأساسية؛ المحتوى يظل في حالتي المسودة/المراجعة حتى ربط مسار موافقة موثوق.
 
 ---
 
