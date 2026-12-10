@@ -28,6 +28,26 @@ export async function POST() {
   const orgId = await resolveOrgId(supabase, user.id)
   if (!orgId) return NextResponse.json({ error: 'No organization' }, { status: 403 })
 
+  const { data: membership, error: membershipError } = await supabase
+    .from('organization_members')
+    .select('role')
+    .eq('organization_id', orgId)
+    .eq('user_id', user.id)
+    .maybeSingle()
+
+  if (membershipError || !membership?.role) {
+    return NextResponse.json({ error: 'Unable to verify organization role' }, { status: 503 })
+  }
+
+  const isAdmin = membership.role === 'owner' || membership.role === 'admin'
+  const adminOnlyTables = new Set([
+    'invitations',
+    'agents',
+    'financial_transactions',
+    'integrations',
+    'system_settings',
+  ])
+
   const checks: Record<'auth' | 'db' | 'ai' | 'code' | 'config', Check[]> = {
     auth: [], db: [], ai: [], code: [], config: [],
   }
@@ -51,6 +71,18 @@ export async function POST() {
   ]
 
   for (const table of tablesToProbe) {
+    // These tables are intentionally unavailable to ordinary members.
+    // Do not report correct RLS denials as application failures or probe
+    // sensitive rows from a role that is not supposed to read them.
+    if (!isAdmin && adminOnlyTables.has(table)) {
+      checks.db.push({
+        name: `جدول ${table}`,
+        status: 'warn',
+        detail: 'لم يتم اختباره من حساب عضو عادي؛ الوصول المباشر لهذا الجدول مخصص للمالك والمدير.',
+      })
+      continue
+    }
+
     try {
       const { error } = await supabase.from(table).select('*', { head: true, count: 'exact' }).limit(1)
       checks.db.push({
