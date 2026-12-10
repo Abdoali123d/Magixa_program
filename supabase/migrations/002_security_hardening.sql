@@ -13,7 +13,7 @@ AS $$
   SELECT om.organization_id
   FROM public.organization_members AS om
   WHERE om.user_id = auth.uid()
-  ORDER BY om.joined_at ASC
+  ORDER BY om.joined_at ASC, om.id ASC
   LIMIT 1;
 $$;
 
