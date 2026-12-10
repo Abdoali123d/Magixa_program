@@ -43,6 +43,9 @@ DROP POLICY IF EXISTS members_manage_org_agent_messages ON public.agent_messages
 REVOKE INSERT, UPDATE, DELETE
   ON TABLE public.agent_executions, public.agent_messages
   FROM PUBLIC, anon, authenticated;
+GRANT ALL PRIVILEGES
+  ON TABLE public.agent_executions, public.agent_messages
+  TO service_role;
 
 -- These helpers are used by authenticated RLS policies. They return only the
 -- caller's own membership context, so anonymous execution is unnecessary.
