@@ -33,11 +33,10 @@ export function DashboardContent({ userId }: DashboardContentProps) {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const [retry, setRetry] = useState(0)
+  const [completedRetry, setCompletedRetry] = useState(-1)
 
   useEffect(() => {
     async function loadStats() {
-      setLoading(true)
-      setLoadError(false)
       try {
         const res = await fetch('/api/dashboard/stats')
         if (!res.ok) {
@@ -47,16 +46,18 @@ export function DashboardContent({ userId }: DashboardContentProps) {
         const data = await res.json()
         setStats(data.stats)
         setActivities(data.activities ?? [])
+        setLoadError(false)
       } catch {
         setLoadError(true)
       } finally {
+        setCompletedRetry(retry)
         setLoading(false)
       }
     }
     loadStats()
   }, [userId, retry])
 
-  if (loading) {
+  if (loading || completedRetry !== retry) {
     return (
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {Array.from({ length: 8 }).map((_, i) => (
