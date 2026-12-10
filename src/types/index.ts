@@ -307,6 +307,7 @@ export interface DashboardStats {
   active_projects: number
   overdue_tasks: number
   upcoming_deadlines: number
-  recorded_revenue_egp: number
-  recorded_expenses_egp: number
+  recorded_revenue_egp: number | null
+  recorded_expenses_egp: number | null
+  finance_access: boolean
 }
