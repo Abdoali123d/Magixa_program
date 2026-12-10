@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createMarketingCampaignSchema } from '@/lib/marketing-validation'
+import { canManageMarketingCampaign } from '@/lib/marketing-permissions'
 import { createClient } from '@/lib/supabase/server'
 import { resolveOrgId, writeAuditLog } from '@/lib/db'
 
@@ -37,7 +38,7 @@ export async function GET() {
   return NextResponse.json({
     campaigns: (data ?? []).map(campaign => ({
       ...campaign,
-      can_manage: isAdmin || campaign.created_by === user.id,
+      can_manage: canManageMarketingCampaign(user.id, campaign.created_by, membership.role),
     })),
   })
 }
