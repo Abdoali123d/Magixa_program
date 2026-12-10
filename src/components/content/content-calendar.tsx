@@ -272,7 +272,6 @@ function ContentModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
                 className="h-9 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 text-sm text-slate-100 focus:border-cyan-500 focus:outline-none appearance-none">
                 <option value="draft">مسودة</option>
                 <option value="review">للمراجعة</option>
-                <option value="approved">مكتمل</option>
               </select>
             </div>
           </div>
