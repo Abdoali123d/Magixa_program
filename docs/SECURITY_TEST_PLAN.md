@@ -77,6 +77,7 @@ Migration 004 adds explicit organization-scoped CRUD for leads, customers, proje
 | Org A member attempts any of those operations against Org B rows | Denied / zero rows |
 | Org A member reads Org A finance | Denied |
 | Org A owner/admin reads and writes Org A finance | Allowed |
+| Legacy `members_see_org_content` policy exists before migration 004 | Migration 004 drops it; only restricted draft/review write policies remain |
 | Org A member reads Org A content | Allowed |
 | Org A member creates content with status draft/review and own created_by | Allowed |
 | Org A member inserts or changes content status to approved/scheduled/published | Denied |
