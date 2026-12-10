@@ -16,12 +16,18 @@ const supabase = createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLI
   },
 })
 
-const wrong = await supabase.auth.signInWithPassword({ email: 'admin@magixa.tech', password: 'WrongPass123!' })
+const testEmail = process.env.E2E_TEST_EMAIL
+const testPassword = process.env.E2E_TEST_PASSWORD
+if (!testEmail || !testPassword) {
+  console.error('Set E2E_TEST_EMAIL and E2E_TEST_PASSWORD in your local environment.')
+  process.exit(1)
+}
+const wrong = await supabase.auth.signInWithPassword({ email: testEmail, password: `${testPassword}-invalid` })
 console.log('WRONG_LOGIN status=', wrong.error?.status, 'msg=', wrong.error?.message)
 
 const { data, error } = await supabase.auth.signInWithPassword({
-  email: 'admin@magixa.tech',
-  password: 'Magixa2024!',
+  email: testEmail,
+  password: testPassword,
 })
 console.log('SIGNIN_ERROR=', error ? error.message : 'none', 'HAS_SESSION=', !!data.session)
 
