@@ -15,7 +15,7 @@ Add a test user who belongs to both Org A and Org B. Verify the chosen model exp
 ## Preconditions
 
 1. Create a disposable Supabase project with the same Postgres/Supabase major versions as production.
-2. Apply `001_initial_schema.sql`, then `002_security_hardening.sql`, then `003_tenant_integrity_and_notification_grants.sql`.
+2. Apply `001_initial_schema.sql`, then `002_security_hardening.sql`, `003_tenant_integrity_and_notification_grants.sql`, and `004_application_table_policies.sql`.
 3. Create two test organizations (Org A and Org B).
 4. Create three authenticated users: A-owner (owner of Org A), A-member (member of Org A), and B-owner (owner of Org B).
 5. Ensure each user has a matching `public.profiles` row and `public.organization_members` row.
@@ -66,6 +66,25 @@ Static schema review must confirm that these invariants are enforced by composit
 ## Notification field integrity (additional release blocker)
 
 The notification UPDATE policy scopes rows to the authenticated user's own organization, but row-level policy checks alone do not restrict which columns that user can change. Verify the effective table and column grants. The intended client operation is marking a notification as read; changing its title, body, link, owner, organization, or creation timestamp should not be possible. If current grants allow those changes, restrict UPDATE to the `is_read` column and verify the application still works.
+
+## Application table access tests (migration 004)
+
+Migration 004 adds explicit organization-scoped CRUD for leads, customers, projects, and tasks; owner/admin-only finance access; and a restricted content lifecycle.
+
+| Test | Expected result |
+|---|---|
+| Org A member reads/creates/updates/deletes Org A leads, customers, projects, tasks | Allowed, subject to same-org reference triggers |
+| Org A member attempts any of those operations against Org B rows | Denied / zero rows |
+| Org A member reads Org A finance | Denied |
+| Org A owner/admin reads and writes Org A finance | Allowed |
+| Org A member reads Org A content | Allowed |
+| Org A member creates content with status draft/review and own created_by | Allowed |
+| Org A member inserts or changes content status to approved/scheduled/published | Denied |
+| Org A member updates/deletes existing approved/scheduled/published content | Denied |
+| Org A member creates content attributed to a different user | Denied |
+| Authenticated direct PostgREST requests bypassing API routes | Same RLS restrictions apply |
+
+The content API now accepts only draft/review. Content approval and publishing remain unavailable until a trusted approval-to-content transition is implemented; do not loosen the policy to make those statuses writable directly.
 
 ## Tenant-reference and notification-grant tests (migration 003)
 
@@ -163,7 +182,7 @@ Confirm all 23 application tables listed in migration 002 have RLS enabled. Revi
 ## Release gate
 
 Do not mark this migration production-ready until:
-- Migrations 001, 002, and 003 have been applied to a disposable Supabase project in order, and all tests have recorded evidence.
+- Migrations 001–004 have been applied to a disposable Supabase project in order, and all tests have recorded evidence.
 - Cross-organization reads and writes are denied, including child-row foreign-key references and cross-org user assignments.
 - Finance, invitations, integrations, settings, confidential knowledge, notifications (including column-level UPDATE grants), and approval decisions enforce intended roles.
 - Every surviving legacy and new RLS policy has been reviewed.
