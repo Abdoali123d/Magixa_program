@@ -31,7 +31,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
 
   const { data: existing, error: lookupError } = await supabase
     .from('marketing_campaigns')
-    .select('id, start_date, end_date')
+    .select('id, start_date, end_date, created_by')
     .eq('id', id)
     .eq('organization_id', organizationId)
     .maybeSingle()
@@ -41,6 +41,19 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     return NextResponse.json({ error: 'تعذر تحميل الحملة.' }, { status: 503 })
   }
   if (!existing) return NextResponse.json({ error: 'Campaign not found' }, { status: 404 })
+
+  const { data: membership, error: membershipError } = await supabase
+    .from('organization_members')
+    .select('role')
+    .eq('organization_id', organizationId)
+    .eq('user_id', user.id)
+    .maybeSingle()
+
+  if (membershipError || !membership?.role) {
+    return NextResponse.json({ error: 'تعذر التحقق من صلاحيات المؤسسة.' }, { status: 503 })
+  }
+  const canManage = existing.created_by === user.id || ['owner', 'admin'].includes(membership.role)
+  if (!canManage) return NextResponse.json({ error: 'هذه الحملة لا يمكن تعديلها إلا بواسطة منشئها أو مدير المؤسسة.' }, { status: 403 })
 
   const nextStartDate = parsed.data.start_date !== undefined ? parsed.data.start_date : existing.start_date
   const nextEndDate = parsed.data.end_date !== undefined ? parsed.data.end_date : existing.end_date
@@ -66,7 +79,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
   if (!data) return NextResponse.json({ error: 'Campaign not found' }, { status: 404 })
 
   await writeAuditLog(supabase, organizationId, user.id, 'update', 'marketing_campaign', id, parsed.data)
-  return NextResponse.json({ campaign: data })
+  return NextResponse.json({ campaign: { ...data, can_manage: true } })
 }
 
 export async function DELETE(_request: Request, { params }: RouteContext) {
@@ -77,6 +90,32 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
 
   const organizationId = await resolveOrgId(supabase, user.id)
   if (!organizationId) return NextResponse.json({ error: 'Organization membership required' }, { status: 403 })
+
+  const { data: existing, error: lookupError } = await supabase
+    .from('marketing_campaigns')
+    .select('id, created_by')
+    .eq('id', id)
+    .eq('organization_id', organizationId)
+    .maybeSingle()
+
+  if (lookupError) {
+    console.error('Marketing campaign lookup failed:', lookupError.code)
+    return NextResponse.json({ error: 'تعذر تحميل الحملة.' }, { status: 503 })
+  }
+  if (!existing) return NextResponse.json({ error: 'Campaign not found' }, { status: 404 })
+
+  const { data: membership, error: membershipError } = await supabase
+    .from('organization_members')
+    .select('role')
+    .eq('organization_id', organizationId)
+    .eq('user_id', user.id)
+    .maybeSingle()
+
+  if (membershipError || !membership?.role) {
+    return NextResponse.json({ error: 'تعذر التحقق من صلاحيات المؤسسة.' }, { status: 503 })
+  }
+  const canManage = existing.created_by === user.id || ['owner', 'admin'].includes(membership.role)
+  if (!canManage) return NextResponse.json({ error: 'هذه الحملة لا يمكن حذفها إلا بواسطة منشئها أو مدير المؤسسة.' }, { status: 403 })
 
   const { data, error } = await supabase
     .from('marketing_campaigns')
