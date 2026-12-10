@@ -49,16 +49,25 @@ CREATE POLICY marketing_campaigns_create_org
 DROP POLICY IF EXISTS marketing_campaigns_update_org ON public.marketing_campaigns;
 CREATE POLICY marketing_campaigns_update_org
   ON public.marketing_campaigns FOR UPDATE
-  USING (organization_id = public.get_user_org_id())
-  WITH CHECK (
+  USING (
     organization_id = public.get_user_org_id()
-    AND created_by = auth.uid()
-  );
+    AND (
+      created_by = auth.uid()
+      OR public.get_user_role(organization_id) IN ('owner', 'admin')
+    )
+  )
+  WITH CHECK (organization_id = public.get_user_org_id());
 
 DROP POLICY IF EXISTS marketing_campaigns_delete_org ON public.marketing_campaigns;
 CREATE POLICY marketing_campaigns_delete_org
   ON public.marketing_campaigns FOR DELETE
-  USING (organization_id = public.get_user_org_id());
+  USING (
+    organization_id = public.get_user_org_id()
+    AND (
+      created_by = auth.uid()
+      OR public.get_user_role(organization_id) IN ('owner', 'admin')
+    )
+  );
 
 DROP TRIGGER IF EXISTS marketing_campaigns_creator_same_org ON public.marketing_campaigns;
 CREATE TRIGGER marketing_campaigns_creator_same_org
