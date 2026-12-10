@@ -71,6 +71,7 @@ export async function GET() {
       knowledge_document: 'مستند',
       approval_request: 'طلب موافقة',
       content_item: 'محتوى',
+      marketing_campaign: 'حملة تسويقية',
     }
 
     const activities = (logs ?? []).map(l => ({
