@@ -33,4 +33,4 @@ export const leadIdeaListSchema = z.array(z.object({
   suggested_service: z.string().min(2).max(200),
   confidence_score: z.number().min(0).max(100).default(50),
   notes: z.string().max(500).optional(),
-})).min(1).max(6)
+}).strip()).min(1).max(6)
