@@ -12,6 +12,15 @@ CREATE TABLE IF NOT EXISTS public.ai_usage_limits (
 
 ALTER TABLE public.ai_usage_limits ENABLE ROW LEVEL SECURITY;
 
+-- RLS inventory expects at least one policy. This explicit deny-all policy
+-- documents the intentional RPC-only access model for every client role.
+DROP POLICY IF EXISTS ai_usage_limits_no_direct_access ON public.ai_usage_limits;
+CREATE POLICY ai_usage_limits_no_direct_access
+  ON public.ai_usage_limits FOR ALL
+  TO PUBLIC
+  USING (false)
+  WITH CHECK (false);
+
 -- The counter is private state. Clients must use the RPC, never query or write it.
 REVOKE ALL ON TABLE public.ai_usage_limits FROM PUBLIC, anon, authenticated, service_role;
 
@@ -83,5 +92,37 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.consume_ai_request() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.consume_ai_request() TO authenticated;
+
+-- Include the private quota counter in the application's RLS inventory.
+CREATE OR REPLACE FUNCTION public.get_security_health()
+RETURNS TABLE(table_name TEXT, rls_enabled BOOLEAN, policy_count INTEGER)
+LANGUAGE SQL
+SECURITY DEFINER
+STABLE
+SET search_path = pg_catalog, public
+AS $function$
+  SELECT
+    expected.table_name::TEXT,
+    COALESCE(c.relrowsecurity, false) AS rls_enabled,
+    COUNT(p.polname)::INTEGER AS policy_count
+  FROM (VALUES
+    ('organizations'), ('profiles'), ('organization_members'), ('invitations'),
+    ('agents'), ('agent_executions'), ('agent_messages'), ('approval_requests'),
+    ('approval_decisions'), ('audit_logs'), ('leads'), ('customers'), ('contacts'),
+    ('sales_opportunities'), ('communication_records'), ('projects'), ('tasks'),
+    ('content_items'), ('financial_transactions'), ('knowledge_documents'),
+    ('integrations'), ('notifications'), ('system_settings'), ('marketing_campaigns'),
+    ('ai_usage_limits')
+  ) AS expected(table_name)
+  LEFT JOIN pg_class AS c
+    ON c.relname = expected.table_name
+   AND c.relnamespace = 'public'::REGnamespace
+  LEFT JOIN pg_policy AS p ON p.polrelid = c.oid
+  GROUP BY expected.table_name, c.relrowsecurity
+  ORDER BY expected.table_name;
+$function$;
+
+REVOKE ALL ON FUNCTION public.get_security_health() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_security_health() TO authenticated;
 
 COMMIT;
