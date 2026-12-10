@@ -253,7 +253,7 @@ RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public
-AS $
+AS $function$
 DECLARE
   v_org_id UUID;
   v_is_member BOOLEAN;
@@ -281,7 +281,7 @@ BEGIN
 
   RETURN NEW;
 END;
-$;
+$function$;
 
 REVOKE ALL ON FUNCTION public.enforce_approval_decision_member() FROM PUBLIC, anon, authenticated;
 
