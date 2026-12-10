@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { resolveOrgId } from '@/lib/db'
+import { enforceAIQuota } from '@/lib/ai-rate-limit'
 import { z } from 'zod'
 import { isAIConfigured, getModel } from '@/lib/ai'
 import { leadIdeaListSchema } from '@/lib/ai-validation'
@@ -51,6 +52,9 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: 'Validation failed' }, { status: 422 })
 
   const { query, sector, city } = parsed.data
+
+  const quotaResponse = await enforceAIQuota(supabase)
+  if (quotaResponse) return quotaResponse
 
   try {
     const { generateText } = await import('ai')
