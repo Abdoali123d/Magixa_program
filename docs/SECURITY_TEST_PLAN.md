@@ -144,7 +144,20 @@ ROLLBACK;
 
 For a negative write test, execute the write inside a transaction and verify that Postgres raises an RLS/permission error. Roll back. Do not disable RLS to make a test pass.
 
-## Agent prompt visibility (migration 006)\n\nMigration 001 created a broad `members_see_agents` SELECT policy. Because `agents` contains `system_prompt` and `allowed_tools`, this exposed internal agent instructions to every organization member. Migration 006 drops that policy and leaves the existing owner/admin `admin_manage_agents` policy as the only direct access path.\n\n| Test | Expected result |\n|---|---|\n| A-member selects any row from `agents` | Denied / zero rows |\n| A-owner/admin selects and manages own-org agents | Allowed |\n| A-member attempts to create an agent execution through the current direct policy path | Denied until a trusted agent-execution path is implemented |\n| A-member queries Org B agent by known UUID | Denied / zero rows |\n\nThe current application does not expose a trusted agent execution pipeline. Do not restore member-wide agent SELECT just to make execution inserts work; implement a narrowly scoped trusted execution function first.\n\n## Approval write-path hardening (migration 005)
+## Agent prompt visibility (migration 006)
+
+Migration 001 created a broad `members_see_agents` SELECT policy. Because `agents` contains `system_prompt` and `allowed_tools`, this exposed internal agent instructions to every organization member. Migration 006 drops that policy and leaves the existing owner/admin `admin_manage_agents` policy as the only direct access path.
+
+| Test | Expected result |
+|---|---|
+| A-member selects any row from `agents` | Denied / zero rows |
+| A-owner/admin selects and manages own-org agents | Allowed |
+| A-member attempts to create an agent execution through the current direct policy path | Denied until a trusted agent-execution path is implemented |
+| A-member queries Org B agent by known UUID | Denied / zero rows |
+
+The current application does not expose a trusted agent execution pipeline. Do not restore member-wide agent SELECT just to make execution inserts work; implement a narrowly scoped trusted execution function first.
+
+## Approval write-path hardening (migration 005)
 
 | Test | Expected result |
 |---|---|
