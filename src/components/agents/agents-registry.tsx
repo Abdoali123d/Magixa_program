@@ -209,7 +209,7 @@ export function AgentsRegistry() {
                     <p className="mt-1 truncate text-xs text-slate-500">{execution.input?.task || 'تشغيل بدون وصف'}</p>
                     <p className="mt-1 text-[10px] text-slate-600">{formatDate(execution.started_at)}</p>
                   </div>
-                  <Badge variant={execution.status === 'completed' ? 'green' : execution.status === 'failed' ? 'red' : 'secondary'}>
+                  <Badge variant={execution.status === 'completed' ? 'green' : execution.status === 'failed' ? 'red' : 'default'}>
                     {executionLabels[execution.status]}
                   </Badge>
                 </div>
