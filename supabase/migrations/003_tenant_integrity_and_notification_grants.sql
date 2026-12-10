@@ -225,4 +225,69 @@ CREATE TRIGGER audit_actor_same_org
 REVOKE UPDATE ON TABLE public.notifications FROM PUBLIC, anon, authenticated;
 GRANT UPDATE (is_read) ON TABLE public.notifications TO authenticated;
 
+-- Additional same-organization user attribution references.
+DROP TRIGGER IF EXISTS opportunities_assignee_same_org ON public.sales_opportunities;
+CREATE TRIGGER opportunities_assignee_same_org
+  BEFORE INSERT OR UPDATE OF organization_id, assigned_to ON public.sales_opportunities
+  FOR EACH ROW EXECUTE FUNCTION public.enforce_org_member_reference('assigned_to');
+
+DROP TRIGGER IF EXISTS members_inviter_same_org ON public.organization_members;
+CREATE TRIGGER members_inviter_same_org
+  BEFORE INSERT OR UPDATE OF organization_id, invited_by ON public.organization_members
+  FOR EACH ROW EXECUTE FUNCTION public.enforce_org_member_reference('invited_by');
+
+DROP TRIGGER IF EXISTS knowledge_creator_same_org ON public.knowledge_documents;
+CREATE TRIGGER knowledge_creator_same_org
+  BEFORE INSERT OR UPDATE OF organization_id, created_by ON public.knowledge_documents
+  FOR EACH ROW EXECUTE FUNCTION public.enforce_org_member_reference('created_by');
+
+DROP TRIGGER IF EXISTS settings_updater_same_org ON public.system_settings;
+CREATE TRIGGER settings_updater_same_org
+  BEFORE INSERT OR UPDATE OF organization_id, updated_by ON public.system_settings
+  FOR EACH ROW EXECUTE FUNCTION public.enforce_org_member_reference('updated_by');
+
+-- Approval decisions do not carry organization_id; resolve it through the
+-- parent approval request before validating the decision author.
+CREATE OR REPLACE FUNCTION public.enforce_approval_decision_member()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $
+DECLARE
+  v_org_id UUID;
+  v_is_member BOOLEAN;
+BEGIN
+  SELECT ar.organization_id
+    INTO v_org_id
+    FROM public.approval_requests AS ar
+   WHERE ar.id = NEW.approval_request_id;
+
+  IF v_org_id IS NULL THEN
+    RAISE EXCEPTION 'approval_request_not_found'
+      USING ERRCODE = '23503';
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM public.organization_members AS om
+     WHERE om.organization_id = v_org_id
+       AND om.user_id = NEW.decided_by
+  ) INTO v_is_member;
+
+  IF NOT COALESCE(v_is_member, false) THEN
+    RAISE EXCEPTION 'approval_decider_not_member_of_organization'
+      USING ERRCODE = '23503';
+  END IF;
+
+  RETURN NEW;
+END;
+$;
+
+REVOKE ALL ON FUNCTION public.enforce_approval_decision_member() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS approval_decision_member_same_org ON public.approval_decisions;
+CREATE TRIGGER approval_decision_member_same_org
+  BEFORE INSERT OR UPDATE OF approval_request_id, decided_by ON public.approval_decisions
+  FOR EACH ROW EXECUTE FUNCTION public.enforce_approval_decision_member();
+
 COMMIT;
