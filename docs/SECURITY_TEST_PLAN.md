@@ -244,7 +244,7 @@ This is a test plan, not evidence that the migration has been executed or runtim
 
 ## AI endpoint authorization and usage controls
 
-The AI chat, message-generation, and lead-idea endpoints require an authenticated organization member. After request validation and before any paid provider call, they consume a persistent quota through `consume_ai_request()`. Migration 008 stores one atomic counter per organization/user: 30 configured AI requests per rolling 10-minute fixed window. The private counter table has no direct client grants; only the SECURITY DEFINER RPC can change it.
+The AI chat, message-generation, and lead-idea endpoints require an authenticated organization member. After request validation and before any paid provider call, they consume a persistent quota through `consume_ai_request()`. Migration 008 stores one atomic counter per organization/user: 30 configured AI requests per fixed 10-minute window anchored to that user's first request. The private counter table has no direct client grants; only the SECURITY DEFINER RPC can change it.
 
 | Test | Expected result |
 |---|---|
@@ -255,6 +255,7 @@ The AI chat, message-generation, and lead-idea endpoints require an authenticate
 | Concurrent requests that cross the quota boundary | No more than 30 receive allowance |
 | Request after the window expires | Counter resets and request is allowed |
 | Authenticated caller directly reads/writes `ai_usage_limits` | Denied |
+| `get_security_health()` inventory after migration 008 | Includes `ai_usage_limits` with RLS enabled and its deny-all policy counted |
 | Anonymous caller invokes `consume_ai_request()` | Denied |
 | Quota RPC errors or returns malformed data | AI endpoint fails closed with HTTP 503 |
 | Invalid request rejected by Zod | Rejected before quota consumption |
