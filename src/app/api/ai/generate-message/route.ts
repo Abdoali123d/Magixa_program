@@ -74,7 +74,7 @@ ${service ? '- الخدمة المقترحة: ' + service : ''}`,
     return NextResponse.json({ message: result.text, configured: true })
   } catch (err: unknown) {
     return NextResponse.json({
-      error: 'فشل التوليد — ' + (err instanceof Error ? err.message : 'خطأ'),
+      error: 'تعذر توليد الرسالة حاليًا. حاول مرة أخرى.',
     }, { status: 500 })
   }
 }
