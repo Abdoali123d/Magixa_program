@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { updateMarketingCampaignSchema } from '@/lib/marketing-validation'
+import { canManageMarketingCampaign } from '@/lib/marketing-permissions'
 import { createClient } from '@/lib/supabase/server'
 import { resolveOrgId, writeAuditLog } from '@/lib/db'
 
@@ -52,7 +53,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
   if (membershipError || !membership?.role) {
     return NextResponse.json({ error: 'تعذر التحقق من صلاحيات المؤسسة.' }, { status: 503 })
   }
-  const canManage = existing.created_by === user.id || ['owner', 'admin'].includes(membership.role)
+  const canManage = canManageMarketingCampaign(user.id, existing.created_by, membership.role)
   if (!canManage) return NextResponse.json({ error: 'هذه الحملة لا يمكن تعديلها إلا بواسطة منشئها أو مدير المؤسسة.' }, { status: 403 })
 
   const nextStartDate = parsed.data.start_date !== undefined ? parsed.data.start_date : existing.start_date
@@ -114,7 +115,7 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
   if (membershipError || !membership?.role) {
     return NextResponse.json({ error: 'تعذر التحقق من صلاحيات المؤسسة.' }, { status: 503 })
   }
-  const canManage = existing.created_by === user.id || ['owner', 'admin'].includes(membership.role)
+  const canManage = canManageMarketingCampaign(user.id, existing.created_by, membership.role)
   if (!canManage) return NextResponse.json({ error: 'هذه الحملة لا يمكن حذفها إلا بواسطة منشئها أو مدير المؤسسة.' }, { status: 403 })
 
   const { data, error } = await supabase
