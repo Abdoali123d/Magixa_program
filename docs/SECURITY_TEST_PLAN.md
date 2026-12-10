@@ -15,7 +15,7 @@ Add a test user who belongs to both Org A and Org B. Verify the chosen model exp
 ## Preconditions
 
 1. Create a disposable Supabase project with the same Postgres/Supabase major versions as production.
-2. Apply `001_initial_schema.sql`, then `002_security_hardening.sql`, `003_tenant_integrity_and_notification_grants.sql`, `004_application_table_policies.sql`, and `005_lock_approval_writes_to_rpc.sql`.
+2. Apply `001_initial_schema.sql`, then `002_security_hardening.sql`, `003_tenant_integrity_and_notification_grants.sql`, `004_application_table_policies.sql`, and `005_lock_approval_writes_to_rpc.sql`, then `006_restrict_agent_prompt_visibility.sql`.
 3. Create two test organizations (Org A and Org B).
 4. Create three authenticated users: A-owner (owner of Org A), A-member (member of Org A), and B-owner (owner of Org B).
 5. Ensure each user has a matching `public.profiles` row and `public.organization_members` row.
@@ -32,6 +32,7 @@ Add a test user who belongs to both Org A and Org B. Verify the chosen model exp
 | A-member reads or creates invitations | Denied / zero rows |
 | A-member updates organization settings | Denied |
 | A-member reads or changes integrations | Denied |
+| A-member reads `agents` rows or `system_prompt` / `allowed_tools` | Denied; owner/admin can read/manage agent definitions |
 | A-member reads or changes system settings | Denied |
 | A-member reads confidential knowledge docs | Denied |
 | A-member reads non-confidential Org A knowledge docs | Allowed |
@@ -143,7 +144,7 @@ ROLLBACK;
 
 For a negative write test, execute the write inside a transaction and verify that Postgres raises an RLS/permission error. Roll back. Do not disable RLS to make a test pass.
 
-## Approval write-path hardening (migration 005)
+## Agent prompt visibility (migration 006)\n\nMigration 001 created a broad `members_see_agents` SELECT policy. Because `agents` contains `system_prompt` and `allowed_tools`, this exposed internal agent instructions to every organization member. Migration 006 drops that policy and leaves the existing owner/admin `admin_manage_agents` policy as the only direct access path.\n\n| Test | Expected result |\n|---|---|\n| A-member selects any row from `agents` | Denied / zero rows |\n| A-owner/admin selects and manages own-org agents | Allowed |\n| A-member attempts to create an agent execution through the current direct policy path | Denied until a trusted agent-execution path is implemented |\n| A-member queries Org B agent by known UUID | Denied / zero rows |\n\nThe current application does not expose a trusted agent execution pipeline. Do not restore member-wide agent SELECT just to make execution inserts work; implement a narrowly scoped trusted execution function first.\n\n## Approval write-path hardening (migration 005)
 
 | Test | Expected result |
 |---|---|
@@ -196,7 +197,7 @@ Confirm all 23 application tables listed in migration 002 have RLS enabled. Revi
 ## Release gate
 
 Do not mark this migration production-ready until:
-- Migrations 001–005 have been applied to a disposable Supabase project in order, and all tests have recorded evidence.
+- Migrations 001–006 have been applied to a disposable Supabase project in order, and all tests have recorded evidence.
 - Cross-organization reads and writes are denied, including child-row foreign-key references and cross-org user assignments.
 - Finance, invitations, integrations, settings, confidential knowledge, notifications (including column-level UPDATE grants), and approval decisions enforce intended roles.
 - Every surviving legacy and new RLS policy has been reviewed.
