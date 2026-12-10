@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { resolveOrgId } from '@/lib/db'
 import { isAIConfigured, getModel, getProviderName } from '@/lib/ai'
 import { chatRequestSchema } from '@/lib/ai-validation'
 
@@ -27,6 +28,10 @@ export async function POST(request: Request) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  // AI usage is limited to authenticated members of a MAGIXA organization.
+  const orgId = await resolveOrgId(supabase, user.id)
+  if (!orgId) return NextResponse.json({ error: 'Organization membership required' }, { status: 403 })
 
   let body: unknown
   try { body = await request.json() } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }) }
