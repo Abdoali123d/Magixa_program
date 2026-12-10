@@ -89,7 +89,7 @@ After applying migration 003 in the disposable project, test all of the followin
 | Authenticated user updates notification title/body/link/user_id/organization_id/created_at | Denied by column privileges |
 | Anonymous user updates notification | Denied |
 
-The migration uses SECURITY DEFINER trigger functions with a fixed `search_path`; it validates approval-decision authors through the parent approval request because that child table has no `organization_id` column. inspect their owners and definitions in the disposable database. Confirm that trigger functions are not directly executable by `PUBLIC`, `anon`, or `authenticated`, while triggers still execute for normal writes. Existing foreign keys remain responsible for referential existence and ON DELETE behavior.
+The migration uses SECURITY DEFINER trigger functions with a fixed `search_path`; it validates approval-decision authors through the parent approval request because that child table has no `organization_id` column. Inspect their owners and definitions in the disposable database. Confirm that trigger functions are not directly executable by `PUBLIC`, `anon`, or `authenticated`, while triggers still execute for normal writes. Existing foreign keys remain responsible for referential existence and ON DELETE behavior.
 
 Check effective privileges as an administrator:
 
