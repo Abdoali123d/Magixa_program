@@ -47,7 +47,13 @@ npm run dev
 
 **Supabase Project:** `hvtbzxfwgecjqpsokvwg`
 
-Schema: `supabase/migrations/001_initial_schema.sql`
+المخططات مرتبة ويجب تطبيقها على قاعدة اختبار أولًا:
+
+1. `supabase/migrations/001_initial_schema.sql` — الجداول الأساسية.
+2. `supabase/migrations/002_security_hardening.sql` — سياسات RLS وتحسينات الأمان.
+3. `supabase/migrations/003_tenant_integrity_and_notification_grants.sql` — منع ربط سجلات بين مؤسسات مختلفة وتقييد تحديث الإشعارات.
+
+**تنبيه:** لا تطبّق migrations على قاعدة الإنتاج قبل أخذ نسخة احتياطية واجتياز `docs/SECURITY_TEST_PLAN.md` على مشروع Supabase تجريبي. وجود ملفات migration في المستودع لا يعني أنها طُبّقت على قاعدة البيانات.
 
 ---
 
@@ -127,6 +133,7 @@ src/
 - Finance محمية بـ admin role
 - لا secrets في الكود — `.env.local` فقط
 - Soft delete لـ leads, projects, tasks, customers, knowledge docs
+- Migration 003 تضيف تحققًا من انتماء العلاقات والمستخدمين للمؤسسة نفسها، وتمنح المستخدم المصادق صلاحية تحديث `notifications.is_read` فقط
 
 ---
 
