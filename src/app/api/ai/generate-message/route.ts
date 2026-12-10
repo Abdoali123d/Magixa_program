@@ -43,20 +43,25 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(body)
   if (!parsed.success) return NextResponse.json({ error: 'Validation failed' }, { status: 422 })
 
-  const { business_name, business_type, problem, service } = parsed.data
+  const { business_name, business_type, problem, service, tone } = parsed.data
+  const toneInstructions = {
+    friendly: 'ودية وبسيطة، كأنك بتبدأ تعارف محترم.',
+    professional: 'مهنية ومباشرة، مع احترام وقت صاحب النشاط.',
+    casual: 'خفيفة وطبيعية من غير مبالغة أو ألفة زائدة.',
+  }[tone]
 
   if (!isAIConfigured()) {
     // Demo fallback message
     return NextResponse.json({
-      message: `السلام عليكم،
+      message: `السلام عليكم، ${business_name}
 
 أنا من فريق MAGIXA للبرمجيات في الإسكندرية.
 
-شفنا إن كتير من أصحاب ${business_type} بيواجهوا تحديات في إدارة العمليات بشكل يدوي، وده بيأثر على الوقت والمبيعات.
+عارفين إن إدارة ${business_type} ممكن يكون فيها تفاصيل كتير، و${problem?.trim() || 'تنظيم الطلبات ومتابعة الشغل اليومي'} ساعات بتاخد وقت ومجهود.
 
-عندنا حلول بسيطة وعملية خصيصاً للأعمال الصغيرة والمتوسطة في مصر.
+${service?.trim() ? `ممكن نساعدكم بحل مناسب زي ${service.trim()}، حسب احتياج النشاط.` : 'بنطور حلول برمجية عملية تساعد في تنظيم الشغل حسب احتياج كل نشاط.'}
 
-لو حابب تتكلم أكتر، أنا موجود 👋`,
+لو مناسب لحضرتك، نقدر نتكلم بشكل مختصر ونفهم احتياجكم أكتر. 👋`,
       demo: true,
       note: 'رسالة تجريبية — أضف GROQ_API_KEY لتوليد رسائل مخصصة حقيقية',
     })
@@ -72,8 +77,9 @@ export async function POST(request: Request) {
       prompt: `اكتب رسالة واتساب لـ:
 - اسم العمل: ${business_name}
 - نوع العمل: ${business_type}
-${problem ? '- المشكلة المحتملة: ' + problem : ''}
-${service ? '- الخدمة المقترحة: ' + service : ''}`,
+- النبرة المطلوبة: ${toneInstructions}
+${problem ? '- المشكلة المحتملة (تعامل معها كفرضية لا كمعلومة مؤكدة): ' + problem : ''}
+${service ? '- الخدمة المقترحة (لا تدّعِ أن العميل طلبها): ' + service : ''}`,
     })
 
     return NextResponse.json({ message: result.text, configured: true })
