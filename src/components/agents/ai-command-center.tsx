@@ -16,13 +16,13 @@ interface Message {
   status?: 'thinking' | 'done' | 'error'
 }
 
-const AGENT_SUGGESTIONS = [
-  { label: 'ما هو وضع الشركة الحالي؟', agent: 'CEO Agent' },
-  { label: 'ابحث عن عملاء محتملين في الإسكندرية', agent: 'Lead Research Agent' },
-  { label: 'اقترح استراتيجية تسويقية', agent: 'Marketing Strategy Agent' },
-  { label: 'حلل فرص السوق المتاحة', agent: 'Business Strategy Agent' },
-  { label: 'جهز محتوى لصفحة الفيسبوك', agent: 'Content Creation Agent' },
-  { label: 'راجع مهام المشاريع المتأخرة', agent: 'Project Manager Agent' },
+const QUICK_PROMPTS = [
+  'ساعدني في ترتيب أولويات MAGIXA لهذا الأسبوع',
+  'اقترح قطاعات أعمال يمكن أن تحتاج نظام POS أو إدارة مخزون',
+  'اقترح استراتيجية تسويقية عملية بميزانية صفر',
+  'حلل عرض سعر برمجي وحدد نقاط المخاطرة',
+  'اكتب منشورًا لصفحة MAGIXA عن مشكلة تشغيلية',
+  'ساعدني في تقسيم مشروع برمجي إلى مهام',
 ]
 
 export function AICommandCenter() {
@@ -30,7 +30,7 @@ export function AICommandCenter() {
     {
       id: '0',
       role: 'assistant',
-      content: 'مرحباً! أنا المنسق الرئيسي لـ MAGIXA AI.\n\nيمكنك سؤالي عن أي شيء يتعلق بشركتك وسأوجه طلبك للوكيل المتخصص المناسب.\n\n💡 للتفعيل المجاني: سجّل على https://console.groq.com وأضف GROQ_API_KEY في .env.local',
+      content: 'مرحباً! أنا مساعد MAGIXA النصي. أقدر أساعدك في التخطيط، التحليل، وصياغة المحتوى والرسائل.\n\nمهم تعرف أن النسخة الحالية لا تبحث مباشرة على الإنترنت، ولا تنفذ عمليات داخل CRM أو المالية، ولا ترسل رسائل أو تنشر محتوى تلقائيًا. أي معلومة تحتاج تحققًا سأوضح لك ذلك.',
       agent: 'MAGIXA Orchestrator',
       timestamp: new Date(),
       status: 'done',
@@ -220,33 +220,26 @@ export function AICommandCenter() {
             <span className="text-sm font-semibold text-slate-200">اقتراحات سريعة</span>
           </div>
           <div className="space-y-2">
-            {AGENT_SUGGESTIONS.map((s, i) => (
+            {QUICK_PROMPTS.map((prompt, i) => (
               <button
                 key={i}
-                onClick={() => setInput(s.label)}
+                onClick={() => setInput(prompt)}
                 className="w-full text-right rounded-lg border border-slate-800 bg-slate-950 px-3 py-2.5 text-xs text-slate-400 hover:text-slate-200 hover:border-slate-700 hover:bg-slate-900 transition-all"
               >
-                <p className="font-medium text-slate-300">{s.label}</p>
-                <p className="text-slate-600 mt-0.5">{s.agent}</p>
+                <p className="font-medium text-slate-300">{prompt}</p>
               </button>
             ))}
           </div>
         </div>
 
-        {/* Agent status */}
         <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-4">
-          <div className="flex items-center gap-2 mb-3">
+          <div className="flex items-center gap-2 mb-2">
             <Bot className="h-4 w-4 text-violet-400" />
-            <span className="text-sm font-semibold text-slate-200">حالة الوكلاء</span>
+            <span className="text-sm font-semibold text-slate-200">حدود النسخة الحالية</span>
           </div>
-          <div className="space-y-2">
-            {['CEO Agent', 'CRM Agent', 'Marketing Agent', 'PM Agent'].map((agent) => (
-              <div key={agent} className="flex items-center justify-between">
-                <span className="text-xs text-slate-400">{agent}</span>
-                <Badge variant="yellow" className="text-[10px]">تحتاج API</Badge>
-              </div>
-            ))}
-          </div>
+          <p className="text-xs leading-relaxed text-slate-500">
+            المساعد يولّد نصوصًا واقتراحات فقط. لا توجد حاليًا أدوات متصلة تنفّذ مهامًا أو تستدعي وكلاء مستقلين أو تبحث في الويب.
+          </p>
         </div>
       </div>
     </div>
