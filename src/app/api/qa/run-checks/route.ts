@@ -17,7 +17,7 @@ const EXPECTED_TABLES = [
   'approval_decisions', 'audit_logs', 'leads', 'customers', 'contacts',
   'sales_opportunities', 'communication_records', 'projects', 'tasks',
   'content_items', 'financial_transactions', 'knowledge_documents',
-  'integrations', 'notifications', 'system_settings',
+  'integrations', 'notifications', 'system_settings', 'marketing_campaigns',
 ]
 
 export async function POST() {
@@ -67,7 +67,7 @@ export async function POST() {
     'organizations', 'organization_members', 'profiles', 'leads', 'customers',
     'projects', 'tasks', 'financial_transactions', 'approval_requests',
     'approval_decisions', 'agents', 'agent_executions', 'agent_messages',
-    'knowledge_documents', 'integrations', 'system_settings',
+    'knowledge_documents', 'integrations', 'system_settings', 'marketing_campaigns',
   ]
 
   for (const table of tablesToProbe) {
