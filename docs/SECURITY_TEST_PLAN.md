@@ -40,7 +40,7 @@ Add a test user who belongs to both Org A and Org B. Verify the chosen model exp
 | A-member reads own Org A notifications | Allowed |\n| A-member reads or updates own notification attached to Org B | Denied / zero rows |
 | A-member reads or changes another user's notifications | Denied |
 | A-member inserts an audit row attributed to another user or organization | Denied |
-| A-member attempts an approval decision | Denied |
+| A-member attempts to insert or modify agent system/assistant/tool messages or tool results | Denied |\n| A-member attempts an approval decision | Denied |
 | A-owner approves pending Org A request with matching hash | Status changes and one decision is recorded |
 | A-owner approves with stale hash or expired request | Rejected; no decision row |
 | Two concurrent owner decisions on one pending request | Exactly one succeeds; one decision row exists |
