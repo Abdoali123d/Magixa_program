@@ -85,6 +85,7 @@ After applying migration 003 in the disposable project, test all of the followin
 | Assign or attribute an Org A lead/opportunity/task/content/finance/communication/invitation/member/knowledge/settings/approval/execution/audit row to a user who belongs only to Org B | Denied |
 | Create/update an Org A approval decision authored by a user who belongs only to Org B | Denied |
 | Create/update the same records with same-organization parent and member references | Allowed, subject to the table's RLS role policy |
+| Create/update an Org A notification addressed to a user who belongs only to Org B | Denied |
 | Authenticated user updates own notification `is_read` | Allowed |
 | Authenticated user updates notification title/body/link/user_id/organization_id/created_at | Denied by column privileges |
 | Anonymous user updates notification | Denied |
