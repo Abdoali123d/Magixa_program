@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { resolveOrgId, writeAuditLog } from '@/lib/db'
+import { stableStringify } from '@/lib/utils'
 import { z } from 'zod'
 import { createHash } from 'crypto'
 
@@ -29,8 +30,9 @@ export async function GET() {
     .select(`*, decisions:approval_decisions(*)`)
     .eq('organization_id', orgId)
     .order('created_at', { ascending: false })
+    .limit(100)
 
-  if (error) return NextResponse.json({ approvals: [], note: error.message })
+  if (error) return NextResponse.json({ error: 'Unable to load approvals' }, { status: 500 })
   return NextResponse.json({ approvals: data ?? [] })
 }
 
@@ -51,7 +53,7 @@ export async function POST(request: Request) {
   const { expires_in_hours, ...rest } = parsed.data
 
   // Hash the parameters so we can detect tampering later
-  const paramsHash = createHash('sha256').update(JSON.stringify(rest.parameters)).digest('hex')
+  const paramsHash = createHash('sha256').update(stableStringify(rest.parameters)).digest('hex')
 
   const expiresAt = expires_in_hours
     ? new Date(Date.now() + expires_in_hours * 3600_000).toISOString()
@@ -70,7 +72,7 @@ export async function POST(request: Request) {
     .select()
     .single()
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return NextResponse.json({ error: 'Unable to create approval request' }, { status: 500 })
 
   await writeAuditLog(supabase, orgId, user.id, 'create', 'approval_request', data.id, {
     action_type: data.action_type, risk_level: data.risk_level,
