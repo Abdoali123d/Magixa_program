@@ -37,7 +37,7 @@ Add a test user who belongs to both Org A and Org B. Verify the chosen model exp
 | A-member reads non-confidential Org A knowledge docs | Allowed |
 | A-member reads Org A finance | Denied |
 | A-owner reads Org A finance | Allowed |
-| A-member reads own notifications | Allowed |
+| A-member reads own Org A notifications | Allowed |\n| A-member reads or updates own notification attached to Org B | Denied / zero rows |
 | A-member reads or changes another user's notifications | Denied |
 | A-member inserts an audit row attributed to another user or organization | Denied |
 | A-member attempts an approval decision | Denied |
