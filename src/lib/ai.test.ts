@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getModel, getProviderName, isAIConfigured } from './ai'
+import { chatRequestSchema, leadIdeaListSchema } from './ai-validation'
 
 describe('AI provider selection', () => {
   beforeEach(() => {
@@ -35,5 +36,51 @@ describe('AI provider selection', () => {
     expect(getProviderName()).toBe('OpenAI GPT-4o-mini')
     expect(getModel()).not.toBeNull()
     expect(getModel('fast')).not.toBeNull()
+  })
+})
+
+
+describe('AI request validation', () => {
+  it('accepts a bounded conversation containing a user message', () => {
+    expect(chatRequestSchema.safeParse({
+      messages: [{ role: 'user', content: 'Hello' }],
+    }).success).toBe(true)
+  })
+
+  it('rejects oversized conversations before sending them to a provider', () => {
+    expect(chatRequestSchema.safeParse({
+      messages: [{ role: 'user', content: 'x'.repeat(4_001) }],
+    }).success).toBe(false)
+
+    expect(chatRequestSchema.safeParse({
+      messages: Array.from({ length: 6 }, () => ({ role: 'user', content: 'x'.repeat(4_000) })),
+    }).success).toBe(false)
+  })
+
+  it('requires a user message and rejects empty conversations', () => {
+    expect(chatRequestSchema.safeParse({
+      messages: [{ role: 'assistant', content: 'Hello' }],
+    }).success).toBe(false)
+    expect(chatRequestSchema.safeParse({ messages: [] }).success).toBe(false)
+  })
+
+  it('validates AI-generated sector ideas and rejects fabricated contact fields as schema requirements', () => {
+    const parsed = leadIdeaListSchema.safeParse([{
+      business_name: 'محل ملابس نسائية',
+      business_category: 'تجارة',
+      location: 'الإسكندرية',
+      potential_problem: 'متابعة الطلبات والمخزون بشكل يدوي',
+      suggested_service: 'متجر إلكتروني ونظام مخزون',
+      confidence_score: 70,
+    }])
+    expect(parsed.success).toBe(true)
+  })
+
+  it('rejects malformed AI-generated sector ideas', () => {
+    expect(leadIdeaListSchema.safeParse([{
+      business_name: '',
+      potential_problem: 'short',
+      suggested_service: '',
+    }]).success).toBe(false)
   })
 })
