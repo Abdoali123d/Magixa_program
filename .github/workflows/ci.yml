@@ -31,14 +31,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache:  pm
+          cache: npm
       - name: Install dependencies
-        run:  pm ci
+        run: npm ci
       - name: Lint
-        run:  pm run lint
+        run: npm run lint
       - name: Type check
-        run:  pm run typecheck
+        run: npm run typecheck
       - name: Unit tests
-        run:  pm test
+        run: npm test
       - name: Production build
-        run:  pm run build
+        run: npm run build
