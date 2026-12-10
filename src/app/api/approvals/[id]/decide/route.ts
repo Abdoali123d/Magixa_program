@@ -62,13 +62,8 @@ export async function POST(
   if (approval.status !== 'pending') return NextResponse.json({ error: 'Approval is no longer pending' }, { status: 409 })
 
   if (approval.expires_at && new Date(approval.expires_at).getTime() <= Date.now()) {
-    const { error } = await supabase
-      .from('approval_requests')
-      .update({ status: 'expired' })
-      .eq('id', id)
-      .eq('organization_id', orgId)
-      .eq('status', 'pending')
-    if (error) return NextResponse.json({ error: 'Unable to expire approval' }, { status: 500 })
+    // Expiry is enforced atomically by the database RPC. Do not mutate the
+    // request here: direct client UPDATE privileges are intentionally revoked.
     return NextResponse.json({ error: 'Approval has expired' }, { status: 410 })
   }
 
