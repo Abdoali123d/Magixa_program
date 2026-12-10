@@ -1,68 +1,63 @@
-# MAGIXA AI — نظام التشغيل الذكي
+# MAGIXA AI — نظام التشغيل الداخلي
 
-نظام إدارة شركة MAGIXA المدعوم بالذكاء الاصطناعي.
+لوحة تشغيل داخلية لفريق MAGIXA تجمع بيانات العملاء والمشروعات والمهام والمحتوى والمالية، مع مساعد AI نصي. حالة الوحدات أدناه مبنية على مراجعة الكود الحالي؛ التشغيل الفعلي يتطلب ضبط البيئة وتطبيق migrations واجتياز اختبارات قاعدة البيانات.
 
----
-
-## 🚀 بدء التشغيل الآن
+## بدء التشغيل
 
 ```bash
+npm ci
 npm run dev
-# → http://localhost:3000
+# http://localhost:3000
 ```
 
-**حساب الدخول:** أنشئ حسابًا خاصًا بك باستخدام `npm run setup`. لا توجد بيانات دخول افتراضية أو كلمات مرور مشتركة داخل المستودع.
+أنشئ حسابًا ومؤسسة باستخدام `npm run setup` بعد ضبط متغيرات Supabase. لا توجد بيانات دخول افتراضية داخل المستودع.
 
----
+## حالة التنفيذ الحالية
 
-## ✅ حالة المشروع
+| الوحدة | الموجود في الكود | ما لا ينبغي اعتباره جاهزًا |
+|---|---|---|
+| المصادقة | Supabase Auth مع جلسة خادمية وحماية صفحات لوحة التحكم | تحتاج إعداد Supabase وحسابًا فعليًا |
+| Dashboard | مؤشرات CRM والمشروعات والمهام والموافقات، والمالية للمالك/المدير | لا توجد نتيجة اختبار على قاعدة إنتاج ضمن هذا الفرع |
+| CRM — Leads | عرض وإضافة وتعديل وحذف ناعم، مع كشف تكرار عند الإضافة | لا يوجد تحقق خارجي تلقائي من بيانات العميل |
+| CRM — Customers | عرض وإضافة العملاء | لا توجد حاليًا واجهات API لتعديل العميل أو حذفه |
+| Sales Pipeline | عرض وإضافة فرص البيع وعرضها في Kanban | لا توجد حاليًا واجهات API لتعديل الفرصة أو حذفها |
+| Lead Research | اقتراح أنواع قطاعات وأنشطة عبر AI | ليس بحث ويب؛ لا يعثر على منشآت فعلية ولا يتحقق من أرقام أو مواقع |
+| Sales Messages | توليد مسودة رسالة واتساب، مع fallback توضيحي عند غياب مفتاح AI | لا يرسل رسائل ولا يتصل بواتساب |
+| Marketing | استراتيجية ثابتة + حفظ الحملات وعرضها وتعديلها وحذفها عبر API | الحملات تتطلب تطبيق migration 007؛ لا توجد إدارة إعلانات أو نشر تلقائي |
+| Content Calendar | عرض وإنشاء محتوى في حالتي draft/review | الموافقة والنشر والجدولة الآلية غير مفعّلة |
+| Projects | عرض وإنشاء وتعديل وحذف ناعم | يحتاج اختبار RLS على قاعدة اختبار |
+| Tasks | عرض وإنشاء وتعديل وحذف ناعم | يحتاج اختبار RLS على قاعدة اختبار |
+| Finance | عرض وإضافة وحذف معاملات يدوية؛ للمالك/المدير فقط | لا يوجد ربط بنكي أو بوابة دفع أو محاسبة تلقائية |
+| Knowledge Base | عرض وإضافة وتعديل وحذف مستندات؛ المستندات السرية محمية | لا يوجد تكامل RAG أو استرجاع معرفي داخل الوكيل حتى الآن |
+| Approvals | عرض وإنشاء طلبات، والقرار عبر RPC ذري | يتطلب migrations 002 و005 واختبار صلاحيات/تزامن فعلي |
+| Team | عرض الأعضاء وإنشاء سجل دعوة | لا يوجد إرسال بريد أو تدفق قبول دعوة مكتمل |
+| AI Command Center | محادثة نصية للتخطيط والتحليل والصياغة | لا توجد أدوات تنفيذ أو بحث ويب أو تشغيل وكلاء مستقلين |
+| Agents Registry | قائمة واجهة تعريفية بالوكلاء | ليست 15 وكيلًا قيد التشغيل؛ لا يوجد مسار تنفيذ موثوق متصل |
+| Reports | تجميع مؤشرات من بيانات المؤسسة مع إخفاء المالية عن الأعضاء | النتائج تعتمد على اكتمال البيانات وصلاحيات قاعدة البيانات |
+| Integrations | كتالوج الخدمات وعرض بيانات الحالة المخزنة | لا يربط OAuth أو يختبر بيانات الاعتماد تلقائيًا؛ حالة Supabase المعروضة ثابتة في الواجهة |
+| Settings | قراءة وتعديل بيانات المؤسسة للمالك/المدير | لا يوجد حاليًا إعداد نشط لتبديل المؤسسة |
+| Development | مساعد نصي لشرح الكود واقتراح تحسينات | لا يقرأ المستودع تلقائيًا ولا يعدّل الكود أو ينفذ GitHub Actions |
+| QA | فحص جلسة المستخدم، وإمكانية الوصول للجداول، ووجود RLS وسياسات | ليس بديلًا عن اختبار العزل بين مؤسستين وأدوار مختلفة |
 
-| الوحدة | الحالة | ملاحظة |
-|--------|--------|--------|
-| Login / Auth | ✅ يعمل | Supabase Auth متصل |
-| Dashboard | ✅ يعمل | إحصاء حقيقي من DB |
-| CRM — Leads | ✅ يعمل | CRUD + كشف تكرار |
-| CRM — Customers | ✅ يعمل | CRUD كامل |
-| Leads Research | ✅ يعمل | يتطلب OpenAI API |
-| Sales Pipeline | ✅ يعمل | Kanban + قيم |
-| Sales Messages | ✅ يعمل | توليد AI + demo fallback |
-| Marketing | ✅ يعمل | استراتيجية + حملات |
-| Content Calendar | ✅ يعمل | CRUD + نشر محمي |
-| Projects | ✅ يعمل | CRUD + progress |
-| Tasks Kanban | ✅ يعمل | Drag & drop |
-| Finance | ✅ يعمل | CRUD + CSV export |
-| Knowledge Base | ✅ يعمل | بحث + سرية |
-| Approvals Center | ✅ يعمل | Hash integrity check |
-| Team | ✅ يعمل | Roles + invitations |
-| AI Command Center | ✅ يعمل | يتطلب OpenAI API |
-| Agents Registry | ✅ يعمل | 15 وكيل مسجل |
-| Reports | ✅ يعمل | بيانات حقيقية |
-| Integrations | ✅ يعمل | حالة حقيقية |
-| Settings | ✅ يعمل | Org + AI + Security |
-| Development / QA | ✅ يعمل | مساعد كود + فحوصات أمان حقيقية عبر API |
-
----
-
-## 🗄️ قاعدة البيانات
+## قاعدة البيانات وملفات migrations
 
 **Supabase Project:** `hvtbzxfwgecjqpsokvwg`
 
-المخططات مرتبة ويجب تطبيقها على قاعدة اختبار أولًا:
+يجب تطبيق الملفات بالترتيب التالي على مشروع Supabase تجريبي أولًا:
 
 1. `supabase/migrations/001_initial_schema.sql` — الجداول الأساسية.
-2. `supabase/migrations/002_security_hardening.sql` — سياسات RLS وتحسينات الأمان.
-3. `supabase/migrations/003_tenant_integrity_and_notification_grants.sql` — منع ربط سجلات بين مؤسسات مختلفة وتقييد تحديث الإشعارات.
-4. `supabase/migrations/004_application_table_policies.sql` — سياسات وصول محددة لبيانات CRM والمشروعات والمهام والمحتوى والمالية.
-5. `supabase/migrations/005_lock_approval_writes_to_rpc.sql` — منع تعديل الموافقات مباشرة وإجبار القرارات على المرور عبر RPC ذري يتحقق من الصلاحيات والهاش والانتهاء.
-6. `supabase/migrations/006_restrict_agent_prompt_visibility.sql` — قصر قراءة تعليمات الوكلاء وأدواتهم على المالك والمدير.
+2. `supabase/migrations/002_security_hardening.sql` — سياسات RLS ودوال الأمان.
+3. `supabase/migrations/003_tenant_integrity_and_notification_grants.sql` — منع العلاقات والإسنادات بين المؤسسات، وتقييد تحديث الإشعارات إلى `is_read`.
+4. `supabase/migrations/004_application_table_policies.sql` — سياسات CRM والمشروعات والمهام والمحتوى والمالية.
+5. `supabase/migrations/005_lock_approval_writes_to_rpc.sql` — حصر قرارات الموافقة في RPC ذري.
+6. `supabase/migrations/006_restrict_agent_prompt_visibility.sql` — منع الأعضاء العاديين من قراءة تعليمات الوكلاء وأدواتهم.
+7. `supabase/migrations/007_marketing_campaigns.sql` — جدول الحملات وسياسات العزل وصلاحيات الأعمدة.
 
-**تنبيه:** لا تطبّق migrations على قاعدة الإنتاج قبل أخذ نسخة احتياطية واجتياز `docs/SECURITY_TEST_PLAN.md` على مشروع Supabase تجريبي. وجود ملفات migration في المستودع لا يعني أنها طُبّقت على قاعدة البيانات.
+وجود ملف migration في المستودع لا يعني أنه طُبّق على قاعدة البيانات. لا تطبّق التغييرات على الإنتاج قبل النسخ الاحتياطي واجتياز `docs/SECURITY_TEST_PLAN.md` على قاعدة اختبار منفصلة.
 
----
+## متغيرات البيئة
 
-## ⚙️ الإعداد
-
-### متغيرات البيئة (`.env.local`)
+انسخ `.env.example` إلى `.env.local` وأضف القيم من لوحات الخدمات:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
@@ -70,83 +65,39 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
 SUPABASE_SERVICE_ROLE_KEY=YOUR_SUPABASE_SECRET_SERVICE_ROLE_KEY
 GROQ_API_KEY=
 OPENAI_API_KEY=
+NEXT_PUBLIC_APP_URL=http://localhost:3000
 ```
 
-### لإنشاء مستخدم جديد
+لا تضع المفاتيح الحقيقية في Git أو في رسائل عامة. مفاتيح Service Role وAI يجب أن تظل على الخادم فقط.
+
+لإنشاء مستخدم المؤسسة الأولى:
 
 ```bash
 npm run setup
 ```
 
----
+## فحوصات المشروع
 
-## 🏗️ هيكل المشروع
-
-```
-src/
-├── app/
-│   ├── (auth)/login          # Login page
-│   ├── (dashboard)/          # جميع صفحات النظام (19 صفحة)
-│   └── api/                  # REST APIs
-│       ├── ai/               # Chat, Research, Messages
-│       ├── approvals/        # Approval engine
-│       ├── content/          # Content items
-│       ├── crm/              # Leads + Customers
-│       ├── dashboard/        # Stats
-│       ├── finance/          # Transactions
-│       ├── integrations/     # Integrations status
-│       ├── knowledge/        # Knowledge docs
-│       ├── projects/         # Projects CRUD
-│       ├── reports/          # Analytics
-│       ├── sales/            # Opportunities
-│       ├── settings/         # Org settings
-│       ├── tasks/            # Tasks CRUD
-│       └── team/             # Members + Invitations
-├── components/
-│   ├── ui/                   # Button, Card, Badge, Input...
-│   ├── layout/               # Sidebar, Header
-│   ├── dashboard/            # Dashboard content
-│   ├── agents/               # AI Command + Registry
-│   ├── approvals/            # Approvals center
-│   ├── content/              # Content calendar
-│   ├── crm/                  # CRM views
-│   ├── finance/              # Finance views
-│   ├── integrations/         # Integrations view
-│   ├── knowledge/            # Knowledge base
-│   ├── marketing/            # Marketing view
-│   ├── projects/             # Projects views
-│   ├── reports/              # Reports view
-│   ├── sales/                # Sales view
-│   ├── settings/             # Settings view
-│   ├── tasks/                # Tasks Kanban
-│   └── team/                 # Team view
-├── lib/
-│   ├── db/                   # Database access layer
-│   ├── supabase/             # Client + Server + Middleware
-│   └── utils.ts              # Helpers
-└── types/index.ts            # TypeScript types
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run build
 ```
 
----
+GitHub Actions يشغّل هذه الفحوصات تلقائيًا عند push وPull Request. نجاح CI يثبت نجاح الفحوصات البرمجية، لكنه لا يثبت تطبيق migrations أو صحة RLS على قاعدة بيانات حقيقية.
 
-## 🔐 الأمان
+## الأمان والقيود المعروفة
 
-- Supabase Auth + Row-Level Security على كل جدول
-- Approval Engine مع SHA-256 parameter integrity
-- Finance محمية بـ admin role
-- لا secrets في الكود — `.env.local` فقط
-- Soft delete لـ leads, projects, tasks, customers, knowledge docs
-- Migration 003 تضيف تحققًا من انتماء العلاقات والمستخدمين للمؤسسة نفسها، وتمنح المستخدم المصادق صلاحية تحديث `notifications.is_read` فقط
-- Migration 004 تضيف سياسات وصول صريحة للجداول الأساسية؛ المحتوى يظل في حالتي المسودة/المراجعة حتى ربط مسار موافقة موثوق.
-- Migration 005 تمنع تحديث حالة الموافقة أو إنشاء قرار مباشرة من العميل؛ التغيير يمر عبر `decide_approval_request` فقط.
-- Migration 006 تمنع أعضاء المؤسسة العاديين من قراءة `system_prompt` و`allowed_tools` الخاصة بالوكلاء؛ الإدارة فقط لها وصول مباشر.
+- كل API route يتحقق من جلسة المستخدم. مسارات بيانات المؤسسة تحل عضوية المستخدم قبل الوصول إلى السجلات.
+- واجهات AI تشترط عضوية مؤسسة قبل استدعاء مزود النموذج. هذا ليس بديلًا عن rate limiting دائم لكل مستخدم؛ يجب إضافة حصص استخدام ومراقبة تكلفة قبل فتح الخدمة للعامة.
+- المالية محمية على مستوى API وRLS للمالك/المدير.
+- تحديث الإشعارات محدود بعمود `is_read`.
+- المحتوى يظل في حالتي المسودة والمراجعة؛ لا يوجد مسار معتمد للموافقة والنشر.
+- قرارات الموافقة تمر عبر `decide_approval_request` بعد تطبيق migration 005.
+- تعليمات الوكلاء `system_prompt` و`allowed_tools` غير متاحة للعضو العادي.
+- مسار المحادثة النصية لا ينفّذ أدوات ولا يرسل رسائل ولا ينشر محتوى.
+- حل المؤسسة الحالي يختار أقدم عضوية للمستخدم؛ تبديل المؤسسة النشطة غير منفذ. يجب حسم نموذج الحساب أحادي المؤسسة أو بناء سياق مؤسسة نشطة موثوق قبل الإنتاج.
+- تم الإبلاغ سابقًا عن مفاتيح حساسة في Git history/chat؛ يلزم تدويرها وإلغاء القديمة وتحديث متغيرات Vercel. إزالة قيمة من الملفات لا تلغي المفتاح القديم. لم يتم تدوير المفاتيح بواسطة هذه التغييرات.
 
----
-
-## 📋 المرحلة القادمة
-
-- [ ] Development Agent (GitHub integration)
-- [x] QA Agent (فحوصات أمان تلقائية + اختبارات Vitest)
-- [ ] WhatsApp integration (via Meta Business API)
-- [ ] Email notifications (SMTP/Resend)
-- [ ] Advanced reports with charts
+راجع `docs/SECURITY_TEST_PLAN.md` لمصفوفة الاختبارات المطلوبة قبل أي إصدار إنتاجي.
