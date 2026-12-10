@@ -20,6 +20,7 @@ interface Campaign {
   created_at: string
   updated_at: string
   created_by: string
+  can_manage: boolean
 }
 
 type CampaignForm = {
@@ -241,21 +242,23 @@ export function MarketingView() {
                     </p>
                   )}
                   {campaign.notes && <p className="text-xs leading-relaxed text-slate-400 mt-2 whitespace-pre-wrap">{campaign.notes}</p>}
-                  <div className="flex justify-end gap-2 mt-4 pt-3 border-t border-slate-800">
-                    <button
-                      onClick={() => setCampaignEditor(campaign)}
-                      className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300 hover:bg-cyan-500/10"
-                    >
-                      <Pencil className="h-3.5 w-3.5" /> تعديل
-                    </button>
-                    <button
-                      onClick={() => void handleDelete(campaign)}
-                      disabled={deletingId === campaign.id}
-                      className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-red-300 hover:bg-red-500/10 disabled:opacity-50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" /> {deletingId === campaign.id ? 'جارٍ الحذف...' : 'حذف'}
-                    </button>
-                  </div>
+                  {campaign.can_manage && (
+                    <div className="flex justify-end gap-2 mt-4 pt-3 border-t border-slate-800">
+                      <button
+                        onClick={() => setCampaignEditor(campaign)}
+                        className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300 hover:bg-cyan-500/10"
+                      >
+                        <Pencil className="h-3.5 w-3.5" /> تعديل
+                      </button>
+                      <button
+                        onClick={() => void handleDelete(campaign)}
+                        disabled={deletingId === campaign.id}
+                        className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-red-300 hover:bg-red-500/10 disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> {deletingId === campaign.id ? 'جارٍ الحذف...' : 'حذف'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
