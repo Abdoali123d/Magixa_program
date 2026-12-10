@@ -220,6 +220,12 @@ CREATE TRIGGER audit_actor_same_org
   BEFORE INSERT OR UPDATE OF organization_id, actor_id ON public.audit_logs
   FOR EACH ROW EXECUTE FUNCTION public.enforce_org_member_reference('actor_id');
 
+-- Notification recipients must belong to the notification's organization.
+DROP TRIGGER IF EXISTS notifications_recipient_same_org ON public.notifications;
+CREATE TRIGGER notifications_recipient_same_org
+  BEFORE INSERT OR UPDATE OF organization_id, user_id ON public.notifications
+  FOR EACH ROW EXECUTE FUNCTION public.enforce_org_member_reference('user_id');
+
 -- Supabase authenticated clients may mark their own notifications as read,
 -- but cannot edit the title, body, link, owner, organization, or timestamp.
 REVOKE UPDATE ON TABLE public.notifications FROM PUBLIC, anon, authenticated;
