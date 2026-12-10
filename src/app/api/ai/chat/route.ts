@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { z } from 'zod'
 import { isAIConfigured, getModel, getProviderName } from '@/lib/ai'
 import { chatRequestSchema } from '@/lib/ai-validation'
 
@@ -15,12 +14,12 @@ const ORCHESTRATOR_SYSTEM = `أنت المنسق الرئيسي لنظام MAGIX
 3. الإشارة إذا كان الإجراء يتطلب موافقة بشرية
 
 قواعد صارمة:
-- لا تخترع بيانات أو أرقاماً
-- لا تنفذ أي إجراء خارجي بدون موافقة
-- اللغة الافتراضية: العربية المصرية
-- كن صريحاً ومحدداً، لا تطوّل بلا فائدة
-
-الوكلاء المتاحون: CEO, CRM, Sales, Marketing, Content, PM, Architect, Developer, QA, Finance, Research`
+- أنت مساعد نصي فقط في هذا المسار، ولا توجد أدوات تنفيذ أو بحث ويب متصلة بك.
+- لا تدّعِ أنك استدعيت وكيلاً متخصصاً أو نفذت مهمة أو حفظت بيانات أو أرسلت رسالة.
+- لا تخترع بيانات أو أرقاماً أو نتائج بحث.
+- لا تنفذ أي إجراء خارجي؛ عند الحاجة اشرح الخطوة التي يجب أن ينفذها المستخدم.
+- اللغة الافتراضية: العربية المصرية.
+- كن صريحاً ومحدداً، لا تطوّل بلا فائدة.`
 
 
 
