@@ -15,11 +15,11 @@ Add a test user who belongs to both Org A and Org B. Verify the chosen model exp
 ## Preconditions
 
 1. Create a disposable Supabase project with the same Postgres/Supabase major versions as production.
-2. Apply `001_initial_schema.sql`, then `002_security_hardening.sql`, `003_tenant_integrity_and_notification_grants.sql`, `004_application_table_policies.sql`, and `005_lock_approval_writes_to_rpc.sql`, then `006_restrict_agent_prompt_visibility.sql`.
+2. Apply `001_initial_schema.sql`, then `002_security_hardening.sql`, `003_tenant_integrity_and_notification_grants.sql`, `004_application_table_policies.sql`, `005_lock_approval_writes_to_rpc.sql`, `006_restrict_agent_prompt_visibility.sql`, and finally `007_marketing_campaigns.sql`.
 3. Create two test organizations (Org A and Org B).
 4. Create three authenticated users: A-owner (owner of Org A), A-member (member of Org A), and B-owner (owner of Org B).
 5. Ensure each user has a matching `public.profiles` row and `public.organization_members` row.
-6. Seed disposable rows in all application tables, including finance, invitations, approvals, agents, executions, messages, integrations, notifications, and settings.
+6. Seed disposable rows in all application tables, including finance, invitations, approvals, agents, executions, messages, integrations, notifications, settings, and marketing campaigns.
 7. Use only disposable data. Never use real customer data or production credentials.
 
 ## Required role and tenant-isolation matrix
@@ -156,6 +156,25 @@ Migration 001 created a broad `members_see_agents` SELECT policy. Because `agent
 | A-member queries Org B agent by known UUID | Denied / zero rows |
 
 The current application does not expose a trusted agent execution pipeline. Do not restore member-wide agent SELECT just to make execution inserts work; implement a narrowly scoped trusted execution function first.
+
+## Marketing campaign isolation (migration 007)
+
+Migration 007 adds persisted campaigns with organization-scoped row policies. Authenticated members can read, create, update, and delete campaigns inside their resolved organization. The `created_by` and `organization_id` values are not client-editable after insertion; UPDATE is granted only on campaign business fields.
+
+| Test | Expected result |
+|---|---|
+| A-member lists Org A campaigns | Only Org A campaigns are returned |
+| A-member creates an Org A campaign attributed to self | Allowed |
+| A-member creates a campaign with another user's `created_by` | Denied |
+| A-member updates name/status/notes of an Org A campaign | Allowed |
+| A-member attempts to change `organization_id` or `created_by` | Denied by column privileges |
+| A-member updates or deletes Org B campaign by known UUID | Zero rows changed |
+| B-owner reads Org A campaign by known UUID | Zero rows |
+| Anonymous caller reads or writes campaigns | Denied |
+| Campaign end date is earlier than start date | Rejected by API validation and database CHECK |
+| Same-org campaign operations through direct PostgREST | Same RLS and column-grant restrictions apply |
+
+Verify that `authenticated` has SELECT/INSERT/DELETE plus UPDATE on only `name, objective, platform, status, start_date, end_date, notes`; no table-level UPDATE grant should be present. Confirm the creator trigger and updated_at trigger work after applying migrations 001–007.
 
 ## Approval write-path hardening (migration 005)
 
