@@ -28,6 +28,7 @@ CREATE POLICY members_manage_org_tasks
   USING (organization_id = public.get_user_org_id())
   WITH CHECK (organization_id = public.get_user_org_id());
 
+DROP POLICY IF EXISTS "members_see_org_content" ON public.content_items;
 -- Content is readable within the organization, but authenticated members can
 -- only create/edit/delete drafts and review items. Approval/publishing is not
 -- exposed through this table policy; it needs a separate trusted workflow.
