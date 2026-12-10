@@ -74,7 +74,13 @@ export function MarketingView() {
   }, [])
 
   useEffect(() => {
-    void loadCampaigns()
+    let active = true
+    Promise.resolve().then(() => {
+      if (active) void loadCampaigns()
+    })
+    return () => {
+      active = false
+    }
   }, [loadCampaigns])
 
   function handleSaved(campaign: Campaign) {
