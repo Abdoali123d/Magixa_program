@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { resolveOrgId, writeAuditLog } from '@/lib/db'
 import { stableStringify } from '@/lib/utils'
 import { z } from 'zod'
@@ -20,7 +21,6 @@ function matchesStoredHash(parameters: unknown, storedHash: string): boolean {
   const stored = Buffer.from(storedHash, 'hex')
   if (stored.length !== 32) return false
 
-  // Accept the historical insertion-order hash for existing pending requests.
   return [hashParameters(parameters, true), hashParameters(parameters, false)].some((candidate) =>
     candidate.length === stored.length && timingSafeEqual(candidate, stored)
   )
@@ -52,7 +52,7 @@ export async function POST(
 
   const { data: approval, error: approvalError } = await supabase
     .from('approval_requests')
-    .select('id, status, expires_at, parameters, parameters_hash')
+    .select('id, action_type, status, expires_at, parameters, parameters_hash')
     .eq('id', id)
     .eq('organization_id', orgId)
     .maybeSingle()
@@ -62,8 +62,6 @@ export async function POST(
   if (approval.status !== 'pending') return NextResponse.json({ error: 'Approval is no longer pending' }, { status: 409 })
 
   if (approval.expires_at && new Date(approval.expires_at).getTime() <= Date.now()) {
-    // Expiry is enforced atomically by the database RPC. Do not mutate the
-    // request here: direct client UPDATE privileges are intentionally revoked.
     return NextResponse.json({ error: 'Approval has expired' }, { status: 410 })
   }
 
@@ -79,7 +77,6 @@ export async function POST(
   const parsed = decideSchema.safeParse(body)
   if (!parsed.success) return NextResponse.json({ error: 'Validation failed', details: parsed.error.flatten() }, { status: 422 })
 
-  // The database function updates the pending request and inserts the decision atomically.
   const { data: rows, error: decisionError } = await supabase.rpc('decide_approval_request', {
     p_approval_request_id: id,
     p_decision: parsed.data.decision,
@@ -108,8 +105,35 @@ export async function POST(
     notes: parsed.data.notes,
   })
 
+  let actionExecution: { status: string; task_id?: string | null; message?: string } | null = null
+  if (parsed.data.decision === 'approved' && approval.action_type === 'create_task') {
+    try {
+      const admin = createAdminClient()
+      const { data, error } = await admin.rpc('execute_approved_create_task', {
+        p_approval_request_id: id,
+        p_expected_parameters_hash: approval.parameters_hash,
+        p_approver_id: user.id,
+      })
+
+      if (error) throw error
+      const execution = Array.isArray(data) ? data[0] : data
+      actionExecution = {
+        status: execution?.status ?? 'pending',
+        task_id: execution?.task_id ?? null,
+        message: execution?.message ?? 'execution_result_unavailable',
+      }
+    } catch (error) {
+      console.error('Immediate approved task execution failed; scheduled retry will pick it up:', error)
+      actionExecution = {
+        status: 'pending',
+        message: 'تعذّر التنفيذ الفوري؛ سيعيد محرك الأتمتة المحاولة تلقائيًا.',
+      }
+    }
+  }
+
   return NextResponse.json({
     decision: { id: result.decision_id },
     status: result.status,
+    actionExecution,
   })
 }
