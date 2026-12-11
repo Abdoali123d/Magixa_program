@@ -37,7 +37,7 @@
     }
   },
   "functions": {
-    "api/automation/dispatch.ts": {
+    "src/app/api/automation/dispatch/route.ts": {
       "experimentalTriggers": [
         {
           "type": "schedule/v1beta"
