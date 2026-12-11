@@ -93,6 +93,9 @@ CREATE POLICY members_manage_org_communications
 -- Approval payloads may contain sensitive action parameters. Members see
 -- only requests they initiated; owners/admins retain organization oversight.
 DROP POLICY IF EXISTS members_see_approvals ON public.approval_requests;
+DROP POLICY IF EXISTS members_read_org_approvals ON public.approval_requests;
+DROP POLICY IF EXISTS members_create_org_approvals ON public.approval_requests;
+DROP POLICY IF EXISTS admins_update_org_approvals ON public.approval_requests;
 DROP POLICY IF EXISTS members_read_own_or_admin_approvals ON public.approval_requests;
 CREATE POLICY members_read_own_or_admin_approvals
   ON public.approval_requests FOR SELECT
@@ -122,6 +125,7 @@ CREATE POLICY admins_read_org_audit
     AND public.get_user_role(organization_id) IN ('owner', 'admin')
   );
 DROP POLICY IF EXISTS system_insert_audit ON public.audit_logs;
+DROP POLICY IF EXISTS users_insert_own_org_audit ON public.audit_logs;
 DROP POLICY IF EXISTS members_insert_own_audit ON public.audit_logs;
 CREATE POLICY members_insert_own_audit
   ON public.audit_logs FOR INSERT
@@ -147,6 +151,8 @@ ALTER TABLE public.approval_decisions ENABLE ROW LEVEL SECURITY;
 REVOKE INSERT, UPDATE, DELETE ON public.approval_decisions FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.approval_decisions TO authenticated;
 DROP POLICY IF EXISTS admins_read_org_approval_decisions ON public.approval_decisions;
+DROP POLICY IF EXISTS members_read_org_approval_decisions ON public.approval_decisions;
+DROP POLICY IF EXISTS admins_create_org_approval_decisions ON public.approval_decisions;
 DROP POLICY IF EXISTS requesters_or_admins_read_approval_decisions ON public.approval_decisions;
 CREATE POLICY requesters_or_admins_read_approval_decisions
   ON public.approval_decisions FOR SELECT
