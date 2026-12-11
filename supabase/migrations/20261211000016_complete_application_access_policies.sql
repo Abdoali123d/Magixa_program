@@ -194,6 +194,28 @@ CREATE POLICY admins_read_org_invitations
     AND public.get_user_role(organization_id) IN ('owner', 'admin')
   );
 
+-- Requesters may see the outcome of their own approved actions; admins
+-- retain organization-wide oversight.
+DROP POLICY IF EXISTS approval_action_executions_admin_read
+  ON public.approval_action_executions;
+DROP POLICY IF EXISTS approval_action_executions_requester_or_admin_read
+  ON public.approval_action_executions;
+CREATE POLICY approval_action_executions_requester_or_admin_read
+  ON public.approval_action_executions FOR SELECT
+  USING (
+    organization_id = public.get_user_org_id()
+    AND EXISTS (
+      SELECT 1
+      FROM public.approval_requests AS ar
+      WHERE ar.id = approval_action_executions.approval_request_id
+        AND ar.organization_id = public.get_user_org_id()
+        AND (
+          ar.initiated_by = auth.uid()
+          OR public.get_user_role(ar.organization_id) IN ('owner', 'admin')
+        )
+    )
+  );
+
 -- Settings can include operational secrets and are admin-only.
 ALTER TABLE public.system_settings ENABLE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.system_settings TO authenticated;
