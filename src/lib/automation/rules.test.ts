@@ -39,7 +39,7 @@ describe('lead follow-up automation rules', () => {
     for (const status of ['NEW', 'RESEARCHED', 'QUALIFIED', 'WON', 'LOST', 'NOT_INTERESTED']) {
       expect(isLeadFollowUpCandidate(lead({ status }), cutoff)).toBe(false)
     }
-    for (const status of ['CONTACTED', 'REPLIED', 'INTERESTED', 'FOLLOW_UP_LATER']) {
+    for (const status of ['CONTACTED', 'REPLIED', 'INTERESTED', 'MEETING_REQUESTED', 'PROPOSAL_SENT', 'NEGOTIATION', 'FOLLOW_UP_LATER']) {
       expect(isLeadFollowUpCandidate(lead({ status }), cutoff)).toBe(true)
     }
   })
