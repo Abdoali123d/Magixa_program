@@ -48,7 +48,7 @@ This is strong evidence that the initial schema was installed manually (or outsi
    supabase db diff --remote --schema public,extensions
    ```
    Both `db dump` and `db diff` are inspection steps; do not apply their output.
-3. Compare the complete hosted schema with `20261208215956_initial_schema.sql`: tables, column types, enum types and values, nullability, defaults, primary/foreign/unique/check constraints, indexes, functions, triggers, RLS flags, policies, grants, and extensions. Use an isolated local/shadow database with only the baseline migration to compare the baseline itself; use the full `db diff` output to inspect the remaining 002–016 changes. Resolve any unexpected baseline difference before recording the baseline. Do not infer that the schema is identical from the column-name check alone.
+3. Compare the complete hosted schema with `20261208215956_initial_schema.sql`: tables, column types, enum types and values, nullability, defaults, primary/foreign/unique/check constraints, indexes, functions, triggers, RLS flags, policies, grants, and extensions. Use an isolated local/shadow database with only the baseline migration to compare the baseline itself; use the full `db diff` output to inspect the remaining 002–019 changes. Resolve any unexpected baseline difference before recording the baseline. Do not infer that the schema is identical from the column-name check alone.
 4. **Only when the comparison proves that migration 001 is already fully present**, record that baseline in Supabase's migration history without executing its SQL again:
    ```bash
    supabase migration repair 20261208215956 --status applied --remote
@@ -58,8 +58,8 @@ This is strong evidence that the initial schema was installed manually (or outsi
    ```bash
    supabase db push --dry-run --remote
    ```
-   The preview must list only the timestamped migrations `20261211000002` through `20261211000016`, in order. If it proposes 001, unexpected migrations, a reset, or destructive DDL, stop and reconcile the baseline.
-6. Review the dry-run output and the SQL, then take a fresh backup. Applying migrations 002–016 to this existing project is a **production database change** and requires explicit release approval. After approval, only one operator should execute:
+   The preview must list only the timestamped migrations `20261211000002` through `20261211000019`, in order. If it proposes 001, unexpected migrations, a reset, or destructive DDL, stop and reconcile the baseline.
+6. Review the dry-run output and the SQL, then take a fresh backup. Applying migrations 002–019 to this existing project is a **production database change** and requires explicit release approval. After approval, only one operator should execute:
    ```bash
    supabase db push --remote
    supabase migration list --remote
@@ -86,6 +86,9 @@ This is strong evidence that the initial schema was installed manually (or outsi
 | 014 | Enforces the current single-organization-per-account model; aborts if existing duplicate memberships are found |
 | 015 | Adds organization-scoped knowledge-document access; confidential documents remain owner/admin only |
 | 016 | Completes organization/profile/team reads, CRM relationship-table policies, approval visibility, notification column grants, integration access, invitation metadata access, and system-settings policies |
+| 017 | Seeds all 15 default specialist agents for new organizations and backfills existing organizations idempotently |
+| 018 | Revokes anonymous execution of the security-health RPC |
+| 019 | Hashes invitation bearer tokens at rest and verifies authenticated email-bound, one-time acceptance |
 
 ## Explicit stop conditions
 
@@ -121,12 +124,12 @@ The hosted schema was also checked against the objects introduced by later migra
 - The live membership table currently reports one row, one distinct user, and zero users with multiple memberships. This is only a current data snapshot; the duplicate-membership assertion in migration 014 still must be run as part of a controlled migration preflight.
 - The live project contains one organization. The 5 existing agents are baseline records, not proof that the 15-agent specialist registry is fully provisioned.
 
-This confirms that the production database is still substantially behind the feature migrations even though the CI disposable database can apply all 14 migrations. Do not enable automation or claim the specialist suite is live until the feature migrations are safely adopted and verified.
+This confirms that the production database is still substantially behind the feature migrations even though the CI disposable database can apply all 18 post-baseline migrations. Do not enable automation or claim the specialist suite is live until the feature migrations are safely adopted and verified.
 
 
 ## Latest migration-chain reconciliation (2026-12-11)
 
-The active hardening branch now contains migrations **001–016**, not 001–014. The repository README and this adoption runbook must stay aligned with that complete chain. The hosted project still has no migration ledger table, so none of migrations 002–016 can be assumed applied.
+The active hardening branch now contains migrations **001–019**, not 001–014. The repository README and this adoption runbook must stay aligned with that complete chain. The hosted project still has no migration ledger table, so none of migrations 002–019 can be assumed applied.
 
 A fresh read-only catalog query on the hosted project reconfirmed the critical blockers:
 
@@ -144,3 +147,14 @@ This update is documentation only. No hosted database mutation, migration repair
 Migration 016 now creates public.magixa_schema_version and records 20261211000016 only after all access-policy statements in that migration succeed. RLS is enabled, and table access is revoked from PUBLIC, anon, and authenticated; only service_role receives SELECT. The setup script checks this marker and the feature tables before it creates any user or organization, and the isolated migration smoke test verifies both marker presence and its private grants.
 
 This marker is a repository migration-chain completion signal, not proof that the hosted production schema is safe. It must appear only after the ordered migration chain is applied. The existing production project still requires the backup, full baseline comparison, dry-run, and explicit release approval described above.
+
+
+## Current release verification and Preview isolation (2026-12-11)
+
+- The disposable test project has migrations 001–019 applied. GitHub Actions CI run #637 passed migration smoke tests, dependency audit, lint, TypeScript, unit tests, and production build on commit `7f9ade4f6a28d267913814046dd3336e498c4347`.
+- The Vercel `magixa-program` Preview deployment for that commit reached `READY`. However, it has not yet been authenticated end-to-end by a signed-in test user.
+- After that deployment was built, two **Preview-only** environment variables were added to the Vercel project: `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Both point to the isolated `magixa-ai-test` project. Production variables remain scoped to Production and were not changed.
+- A redeploy is required before those Preview-only variables are available to the running deployment. Vercel currently rejects additional deployments with the free daily deployment quota (HTTP 402, retry-after 24 hours); no paid upgrade was attempted. Until a new Preview build succeeds, treat Preview authentication/runtime as unverified.
+- The server-only `SUPABASE_SERVICE_ROLE_KEY` is not configured for Preview. Do not copy the Production service-role key into Preview; configure a separately scoped test-only secret through the Vercel dashboard after retrieving it securely from the test project's dashboard, or refactor any remaining privileged route to use a narrowly scoped server-side RPC.
+- Migration 016's private `magixa_schema_version` row is an **application setup/readiness marker for the base access-policy foundation through 016**, which the first-admin setup script checks. It is not a latest-migration counter. Migrations 017–019 add post-foundation provisioning and security hardening; they are still part of the complete ordered chain and must be present before release.
+- Current CI green and Preview build-ready status do not waive the live production blockers above. Production still requires a verified restorable backup, full schema-baseline comparison, migration-history reconciliation, dry-run, security remediation, credential rotation, and explicit release approval.
