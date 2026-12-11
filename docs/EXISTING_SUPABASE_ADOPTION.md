@@ -32,7 +32,7 @@ This is strong evidence that the initial schema was installed manually (or outsi
    supabase db diff --remote --schema public,extensions
    ```
    Both `db dump` and `db diff` are inspection steps; do not apply their output.
-3. Compare the complete hosted schema with `20261208215956_initial_schema.sql`: tables, column types, enum types and values, nullability, defaults, primary/foreign/unique/check constraints, indexes, functions, triggers, RLS flags, policies, grants, and extensions. Use an isolated local/shadow database with only the baseline migration to compare the baseline itself; use the full `db diff` output to inspect the remaining 002–011 changes. Resolve any unexpected baseline difference before recording the baseline. Do not infer that the schema is identical from the column-name check alone.
+3. Compare the complete hosted schema with `20261208215956_initial_schema.sql`: tables, column types, enum types and values, nullability, defaults, primary/foreign/unique/check constraints, indexes, functions, triggers, RLS flags, policies, grants, and extensions. Use an isolated local/shadow database with only the baseline migration to compare the baseline itself; use the full `db diff` output to inspect the remaining 002–012 changes. Resolve any unexpected baseline difference before recording the baseline. Do not infer that the schema is identical from the column-name check alone.
 4. **Only when the comparison proves that migration 001 is already fully present**, record that baseline in Supabase's migration history without executing its SQL again:
    ```bash
    supabase migration repair 20261208215956 --status applied --remote
@@ -65,6 +65,7 @@ This is strong evidence that the initial schema was installed manually (or outsi
 | 009 | Provision the 15 specialist agents for each organization |
 | 010 | Private agent history, server-only writes, and helper-function grants |
 | 011 | Hourly automation records and idempotent approved internal task execution |
+| 012 | Email-bound, one-time team invitation acceptance; automatic email delivery is not configured |
 
 ## Explicit stop conditions
 
