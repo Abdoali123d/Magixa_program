@@ -156,6 +156,8 @@ WHERE email = 'invite@example.test'
   AND accepted_at IS NULL
 \gset
 
+SELECT pg_catalog.set_config('test.invitation_token', pg_catalog.current_setting('test.invitation_token'), false);
+
 SELECT pg_catalog.set_config(
   'request.jwt.claim.sub',
   '00000000-0000-4000-8000-000000000003',
@@ -164,7 +166,7 @@ SELECT pg_catalog.set_config(
 SET ROLE authenticated;
 DO $block$
 BEGIN
-  PERFORM * FROM public.accept_organization_invitation(:'smoke_invitation_token');
+  PERFORM * FROM public.accept_organization_invitation(pg_catalog.current_setting('test.invitation_token'));
   RAISE EXCEPTION 'wrong_email_should_not_accept_invitation';
 EXCEPTION
   WHEN SQLSTATE 'P0001' THEN NULL;
@@ -179,7 +181,7 @@ SELECT pg_catalog.set_config(
 );
 SET ROLE authenticated;
 SELECT organization_id, role
-FROM public.accept_organization_invitation(:'smoke_invitation_token');
+FROM public.accept_organization_invitation(pg_catalog.current_setting('test.invitation_token'));
 DO $block$
 DECLARE
   v_count INTEGER;
@@ -197,7 +199,7 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1 FROM public.invitations
-    WHERE token = :'smoke_invitation_token'
+    WHERE token = pg_catalog.current_setting('test.invitation_token')
       AND accepted_at IS NOT NULL
   ) THEN
     RAISE EXCEPTION 'invitation_not_marked_as_accepted';
@@ -207,7 +209,7 @@ $block$;
 
 DO $block$
 BEGIN
-  PERFORM * FROM public.accept_organization_invitation(:'smoke_invitation_token');
+  PERFORM * FROM public.accept_organization_invitation(pg_catalog.current_setting('test.invitation_token'));
   RAISE EXCEPTION 'accepted_invitation_replay_should_fail';
 EXCEPTION
   WHEN SQLSTATE 'P0001' THEN NULL;
