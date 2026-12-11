@@ -32,12 +32,12 @@
   "schedules": {
     "company-automation-hourly": {
       "schedule": "0 * * * *",
-      "function": "src/app/api/automation/dispatch/route.ts",
+      "function": "api/automation/dispatch.ts",
       "timezone": "Africa/Cairo"
     }
   },
   "functions": {
-    "src/app/api/automation/dispatch/route.ts": {
+    "api/automation/dispatch.ts": {
       "experimentalTriggers": [
         {
           "type": "schedule/v1beta"
