@@ -4,8 +4,10 @@ BEGIN;
 
 DO $guard$
 BEGIN
-  IF to_regprocedure('extensions.digest(bytea,text)') IS NULL
-     OR to_regprocedure('extensions.gen_random_bytes(integer)') IS NULL THEN
+  IF (to_regprocedure('public.digest(bytea,text)') IS NULL
+      AND to_regprocedure('digest(bytea,text)') IS NULL)
+     OR (to_regprocedure('public.gen_random_bytes(integer)') IS NULL
+      AND to_regprocedure('gen_random_bytes(integer)') IS NULL) THEN
     RAISE EXCEPTION 'pgcrypto_digest_and_random_bytes_required';
   END IF;
 END
@@ -15,7 +17,7 @@ $guard$;
 -- digest. Acceptance hashes the presented raw token before looking it up.
 UPDATE public.invitations
 SET token = pg_catalog.encode(
-  extensions.digest(pg_catalog.convert_to(token, 'UTF8'), 'sha256'),
+  digest(pg_catalog.convert_to(token, 'UTF8'), 'sha256'),
   'hex'
 );
 
@@ -121,7 +123,7 @@ BEGIN
     RAISE EXCEPTION 'team_capacity_reached' USING ERRCODE = '23514';
   END IF;
 
-  v_raw_token := pg_catalog.encode(extensions.gen_random_bytes(32), 'hex');
+  v_raw_token := pg_catalog.encode(gen_random_bytes(32), 'hex');
 
   INSERT INTO public.invitations (
     organization_id, email, role, invited_by, token
@@ -132,7 +134,7 @@ BEGIN
     p_role,
     v_user_id,
     pg_catalog.encode(
-      extensions.digest(pg_catalog.convert_to(v_raw_token, 'UTF8'), 'sha256'),
+      digest(pg_catalog.convert_to(v_raw_token, 'UTF8'), 'sha256'),
       'hex'
     )
   )
@@ -174,7 +176,7 @@ BEGIN
   END IF;
 
   v_token_hash := pg_catalog.encode(
-    extensions.digest(pg_catalog.convert_to(p_token, 'UTF8'), 'sha256'),
+    digest(pg_catalog.convert_to(p_token, 'UTF8'), 'sha256'),
     'hex'
   );
 
