@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { Plus, UsersRound, Mail, Phone, Shield, Crown, User, AlertCircle, X, Copy, Check } from 'lucide-react'
+import { Plus, UsersRound, Phone, Shield, Crown, User, AlertCircle, X, Copy, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { formatDate, cn } from '@/lib/utils'
 
