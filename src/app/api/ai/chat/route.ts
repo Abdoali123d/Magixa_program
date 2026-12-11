@@ -7,6 +7,7 @@ import { enforceAIQuota } from '@/lib/ai-rate-limit'
 import { isAIConfigured, getModel, getProviderName } from '@/lib/ai'
 import { chatRequestSchema } from '@/lib/ai-validation'
 import { canRunAgent, selectAgentSlug } from '@/lib/agents/agent-routing'
+import { extractAITokenUsage } from '@/lib/ai-usage'
 
 type ContextPlan = { table: string; columns: string; label: string }
 
@@ -255,9 +256,11 @@ export async function POST(request: Request) {
       maxOutputTokens: 1200,
     })
 
+    const tokenUsage = extractAITokenUsage(result.usage)
     const output = {
       content: result.text,
       provider: getProviderName(),
+      token_usage: tokenUsage,
       data_sources: agentContext.dataSources,
       execution_mode: 'read_only',
     }
@@ -274,6 +277,7 @@ export async function POST(request: Request) {
       .update({
         status: 'completed',
         output,
+        tokens_used: tokenUsage.totalTokens,
         completed_at: new Date().toISOString(),
       })
       .eq('id', execution.id)
@@ -290,6 +294,7 @@ export async function POST(request: Request) {
       agent_slug: agentSlug,
       data_sources: agentContext.dataSources,
       execution_mode: 'read_only',
+      token_usage: tokenUsage,
     })
 
     return NextResponse.json({
@@ -299,6 +304,7 @@ export async function POST(request: Request) {
       executionId: execution.id,
       dataSources: agentContext.dataSources,
       provider: getProviderName(),
+      tokenUsage,
       routingMode: 'specialist_read_only',
       requiresApproval: false,
       configured: true,
