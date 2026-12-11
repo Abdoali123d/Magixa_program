@@ -38,7 +38,6 @@
   },
   "functions": {
     "src/app/api/automation/dispatch/route.ts": {
-      "maxDuration": 240,
       "experimentalTriggers": [
         {
           "type": "schedule/v1beta"
