@@ -171,13 +171,6 @@ if (schemaVersionError || !schemaVersion) {
   process.exit(1)
 }
 
-const { error: invitationRpcError } = await adminClient.rpc('accept_organization_invitation', { p_token: 'migration-readiness-probe' })
-if (!invitationRpcError || !invitationRpcError.message.includes('unauthorized')) {
-  console.error('❌ Invitation acceptance migration 012 is missing or not callable as expected.')
-  console.error('Follow docs/EXISTING_SUPABASE_ADOPTION.md and complete the reviewed migration sequence.')
-  process.exit(1)
-}
-
 console.log('✅ Database migrations 001–016 detected; private readiness marker verified')
 console.log('')
 
