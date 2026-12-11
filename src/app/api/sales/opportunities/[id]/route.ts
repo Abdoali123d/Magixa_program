@@ -12,7 +12,7 @@ const leadStatuses = [
 const updateSchema = z.object({
   title: z.string().min(2).max(300).trim().optional(),
   description: z.string().max(2000).nullable().optional(),
-  value_egp: z.number().positive().max(9999999999.99).nullable().optional(),
+  value_egp: z.number().nonnegative().max(9999999999.99).nullable().optional(),
   probability: z.number().int().min(0).max(100).nullable().optional(),
   status: z.enum(leadStatuses).optional(),
   expected_close_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
