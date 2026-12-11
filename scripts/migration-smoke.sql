@@ -2,6 +2,36 @@
 -- scripts/test-migrations.sh. It does not contain production identifiers.
 \set ON_ERROR_STOP on
 
+-- Security-definer functions must pin their search_path and never be callable
+-- by the unauthenticated anon role. Trigger-only functions may be uncallable
+-- by authenticated as well; application RPCs enforce their own authorization.
+DO $security$
+DECLARE
+  v_function RECORD;
+BEGIN
+  FOR v_function IN
+    SELECT p.oid, p.proname, p.proconfig
+    FROM pg_catalog.pg_proc AS p
+    JOIN pg_catalog.pg_namespace AS n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.prosecdef
+  LOOP
+    IF NOT EXISTS (
+      SELECT 1
+      FROM pg_catalog.unnest(v_function.proconfig) AS setting
+      WHERE setting LIKE 'search_path=%'
+    ) THEN
+      RAISE EXCEPTION 'security_definer_missing_search_path: %', v_function.proname;
+    END IF;
+
+    IF pg_catalog.has_function_privilege('anon', v_function.oid, 'EXECUTE') THEN
+      RAISE EXCEPTION 'security_definer_anon_execute_granted: %', v_function.proname;
+    END IF;
+  END LOOP;
+END
+$security$;
+
+
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-4000-8000-000000000001', 'owner-a@example.test'),
   ('00000000-0000-4000-8000-000000000002', 'member-a@example.test'),
