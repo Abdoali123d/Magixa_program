@@ -255,6 +255,7 @@ export async function POST(request: Request) {
     if (!model) throw new Error('ai_model_not_configured')
 
     let pendingApproval: { id: string; title: string } | null = null
+    let taskProposalInFlight = false
     const { generateText, tool, isStepCount } = await import('ai')
     const taskTools = agentSlug === 'pm'
       ? {
@@ -262,7 +263,13 @@ export async function POST(request: Request) {
             description: 'أنشئ طلب موافقة لمهمة داخلية فقط عندما يطلب المستخدم صراحة إضافة أو إنشاء مهمة. لا تنشئ المهمة مباشرة ولا تنفذ أي إجراء خارجي. عند النجاح سيصل رقم الطلب إلى المستخدم ليراجعه المالك أو المدير.',
             inputSchema: taskApprovalInputSchema,
             execute: async (rawInput) => {
-              const input = taskApprovalInputSchema.parse(rawInput)
+              if (pendingApproval || taskProposalInFlight) {
+                return { created: false, reason: 'one_task_proposal_per_turn', message: 'تم السماح بطلب مهمة واحدة فقط في كل رسالة.' }
+              }
+
+              taskProposalInFlight = true
+              try {
+                const input = taskApprovalInputSchema.parse(rawInput)
 
               if (input.due_date && !isValidCalendarDate(input.due_date)) {
                 return { created: false, reason: 'invalid_calendar_date', message: 'تاريخ الاستحقاق غير صالح.' }
@@ -308,13 +315,16 @@ export async function POST(request: Request) {
               }
 
               pendingApproval = { id: approval.id, title: input.title }
-              return {
-                created: true,
-                status: 'pending',
-                approval_request_id: approval.id,
-                title: input.title,
-                message: 'تم تسجيل طلب الموافقة فقط. لم يتم إنشاء المهمة بعد.',
-                review_url: '/approvals',
+                return {
+                  created: true,
+                  status: 'pending',
+                  approval_request_id: approval.id,
+                  title: input.title,
+                  message: 'تم تسجيل طلب الموافقة فقط. لم يتم إنشاء المهمة بعد.',
+                  review_url: '/approvals',
+                }
+              } finally {
+                taskProposalInFlight = false
               }
             },
           }),
