@@ -49,7 +49,7 @@ SQL
 
 shopt -s nullglob
 migrations=(supabase/migrations/*.sql)
-if [[ "${#migrations[@]}" -ne 11 ]]; then
+if [[ "${#migrations[@]}" -ne 12 ]]; then
   echo "Expected exactly 12 timestamped migrations; found ${#migrations[@]}." >&2
   printf '%s\n' "${migrations[@]}" >&2
   exit 1
