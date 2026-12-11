@@ -223,6 +223,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'تعذر تسجيل تشغيل الوكيل؛ لم يتم تنفيذ الطلب.' }, { status: 503 })
   }
 
+  let pendingApproval: { id: string; title: string } | null = null
+  let taskProposalInFlight = false
+
   try {
     const { error: userMessageError } = await admin.from('agent_messages').insert({
       execution_id: execution.id,
@@ -254,8 +257,6 @@ export async function POST(request: Request) {
     const model = getModel('chat')
     if (!model) throw new Error('ai_model_not_configured')
 
-    let pendingApproval: { id: string; title: string } | null = null
-    let taskProposalInFlight = false
     const { generateText, tool, isStepCount } = await import('ai')
     const taskTools = agentSlug === 'pm'
       ? {
