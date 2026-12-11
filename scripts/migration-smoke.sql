@@ -368,7 +368,10 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1 FROM public.invitations
-    WHERE token = pg_catalog.current_setting('test.invitation_token')
+    WHERE token = pg_catalog.encode(
+        digest(pg_catalog.convert_to(pg_catalog.current_setting('test.invitation_token'), 'UTF8'), 'sha256'),
+        'hex'
+      )
       AND accepted_at IS NOT NULL
   ) THEN
     RAISE EXCEPTION 'invitation_not_marked_as_accepted';
