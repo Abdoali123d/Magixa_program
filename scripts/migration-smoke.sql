@@ -104,6 +104,23 @@ VALUES
   ('10000000-0000-4000-8000-000000000001', 'Shared knowledge', 'Visible to organization members.', false, '00000000-0000-4000-8000-000000000001'),
   ('10000000-0000-4000-8000-000000000001', 'Confidential knowledge', 'Visible only to organization admins.', true, '00000000-0000-4000-8000-000000000001');
 
+INSERT INTO public.approval_requests (
+  organization_id, initiated_by, action_type, action_description,
+  parameters, parameters_hash, risk_level, reason, expected_outcome
+)
+VALUES
+  ('10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', 'review', 'Owner approval request', '{}', 'owner-hash', 'low', 'Owner test request.', 'Owner test outcome.'),
+  ('10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', 'review', 'Member approval request', '{}', 'member-hash', 'low', 'Member test request.', 'Member test outcome.'),
+  ('10000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', 'review', 'Other organization approval request', '{}', 'other-hash', 'low', 'Other org test request.', 'Other org test outcome.');
+
+INSERT INTO public.audit_logs (
+  organization_id, actor_id, action, resource_type
+)
+VALUES
+  ('10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', 'owner.audit', 'smoke_test'),
+  ('10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', 'member.audit', 'smoke_test'),
+  ('10000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', 'other.audit', 'smoke_test');
+
 -- Member must see only own/org-scoped operational records, never finance,
 -- invitations, system settings, agent prompts, or another member's transcript.
 SELECT pg_catalog.set_config(
@@ -133,6 +150,12 @@ BEGIN
 
   SELECT count(*) INTO v_count FROM public.system_settings;
   IF v_count <> 0 THEN RAISE EXCEPTION 'member_system_settings_access_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.approval_requests;
+  IF v_count <> 1 THEN RAISE EXCEPTION 'member_approval_own_only_visibility_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.audit_logs;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'member_audit_log_visibility_failed: rows=%', v_count; END IF;
 
   SELECT count(*) INTO v_count FROM public.system_settings;
   IF v_count <> 0 THEN RAISE EXCEPTION 'member_settings_access_failed: rows=%', v_count; END IF;
@@ -230,6 +253,12 @@ BEGIN
 
   SELECT count(*) INTO v_count FROM public.invitations;
   IF v_count <> 1 THEN RAISE EXCEPTION 'owner_invitation_visibility_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.approval_requests;
+  IF v_count <> 2 THEN RAISE EXCEPTION 'owner_approval_oversight_visibility_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.audit_logs;
+  IF v_count <> 2 THEN RAISE EXCEPTION 'owner_audit_oversight_visibility_failed: rows=%', v_count; END IF;
 
   SELECT count(*) INTO v_count FROM public.automation_runs;
   IF v_count <> 0 THEN RAISE EXCEPTION 'unexpected_automation_seed_rows: rows=%', v_count; END IF;
