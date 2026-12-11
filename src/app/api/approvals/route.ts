@@ -27,7 +27,7 @@ export async function GET() {
 
   const { data, error } = await supabase
     .from('approval_requests')
-    .select(`*, decisions:approval_decisions(*)`)
+    .select(`*, decisions:approval_decisions(*), action_execution:approval_action_executions(*)`)
     .eq('organization_id', orgId)
     .order('created_at', { ascending: false })
     .limit(100)
