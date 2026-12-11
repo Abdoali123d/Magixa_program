@@ -23,7 +23,7 @@ export default function Home() {
   )
 }
 
-async function HomeRedirect() {
+async function HomeRedirect(): Promise<React.ReactNode> {
   // Auth SDKs may read the current time while loading a session.
   // Opt this request-bound work out of the static prerender.
   await connection()
@@ -31,9 +31,5 @@ async function HomeRedirect() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
-  if (user) {
-    redirect('/dashboard')
-  }
-
-  redirect('/login')
+  return redirect(user ? '/dashboard' : '/login')
 }
