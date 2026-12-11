@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { Plus, CheckSquare, Search, Calendar, AlertCircle } from 'lucide-react'
+import { Plus, CheckSquare, Search, Calendar, AlertCircle, Edit2, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { formatDate, cn } from '@/lib/utils'
 import { TaskModal } from './task-modal'
@@ -15,6 +15,7 @@ interface Task {
   due_date?: string
   project_id?: string
   created_at: string
+  assigned_to?: string | null
 }
 
 const COLUMNS: { status: string; label: string; color: string; bg: string }[] = [
@@ -35,6 +36,9 @@ export function TasksView() {
   const [showModal, setShowModal] = useState(false)
   const [view, setView] = useState<'kanban' | 'list'>('kanban')
   const [dragging, setDragging] = useState<string | null>(null)
+  const [editingTask, setEditingTask] = useState<Task | null>(null)
+  const [deletingTask, setDeletingTask] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -49,12 +53,41 @@ export function TasksView() {
   useEffect(() => { load() }, [load])
 
   async function updateStatus(taskId: string, status: string) {
-    setTasks(prev => prev.map(t => t.id === taskId ? { ...t, status } : t))
-    await fetch(`/api/tasks/${taskId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status }),
-    })
+    const previous = tasks.find(task => task.id === taskId)?.status
+    setTasks(prev => prev.map(task => task.id === taskId ? { ...task, status } : task))
+    setError(null)
+    try {
+      const response = await fetch(`/api/tasks/${taskId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      })
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}))
+        throw new Error(payload.error ?? 'تعذر تحديث حالة المهمة')
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'تعذر تحديث حالة المهمة')
+      if (previous) setTasks(prev => prev.map(task => task.id === taskId ? { ...task, status: previous } : task))
+    }
+  }
+
+  async function archiveTask(task: Task) {
+    if (!confirm(`هل تريد أرشفة المهمة "${task.title}"؟`)) return
+    setDeletingTask(task.id)
+    setError(null)
+    try {
+      const response = await fetch(`/api/tasks/${task.id}`, { method: 'DELETE' })
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}))
+        throw new Error(payload.error ?? 'تعذر أرشفة المهمة')
+      }
+      await load()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'تعذر أرشفة المهمة')
+    } finally {
+      setDeletingTask(null)
+    }
   }
 
   const filtered = tasks.filter(t =>
@@ -86,6 +119,10 @@ export function TasksView() {
           </Button>
         </div>
       </div>
+
+      {error && (
+        <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</div>
+      )}
 
       {/* Search */}
       <div className="relative max-w-sm">
@@ -142,6 +179,9 @@ export function TasksView() {
                     task={task}
                     onDragStart={() => setDragging(task.id)}
                     onDragEnd={() => setDragging(null)}
+                    onEdit={() => setEditingTask(task)}
+                    onDelete={() => void archiveTask(task)}
+                    deleting={deletingTask === task.id}
                   />
                 ))}
               </div>
@@ -160,6 +200,7 @@ export function TasksView() {
                 <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 hidden md:table-cell">الأولوية</th>
                 <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500">الحالة</th>
                 <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 hidden md:table-cell">الموعد</th>
+                <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500">إجراءات</th>
               </tr>
             </thead>
             <tbody>
@@ -202,6 +243,16 @@ export function TasksView() {
                         </span>
                       ) : '—'}
                     </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-1">
+                        <button type="button" aria-label={`تعديل ${task.title}`} onClick={() => setEditingTask(task)} className="rounded p-1 text-slate-500 hover:bg-slate-800 hover:text-cyan-300">
+                          <Edit2 className="h-3.5 w-3.5" />
+                        </button>
+                        <button type="button" aria-label={`أرشفة ${task.title}`} onClick={() => void archiveTask(task)} disabled={deletingTask === task.id} className="rounded p-1 text-slate-500 hover:bg-red-500/10 hover:text-red-300 disabled:opacity-40">
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 )
               })}
@@ -216,14 +267,24 @@ export function TasksView() {
           onSaved={() => { setShowModal(false); load() }}
         />
       )}
+      {editingTask && (
+        <TaskModal
+          initialData={editingTask}
+          onClose={() => setEditingTask(null)}
+          onSaved={() => { setEditingTask(null); load() }}
+        />
+      )}
     </div>
   )
 }
 
-function KanbanCard({ task, onDragStart, onDragEnd }: {
+function KanbanCard({ task, onDragStart, onDragEnd, onEdit, onDelete, deleting }: {
   task: Task
   onDragStart: () => void
   onDragEnd: () => void
+  onEdit: () => void
+  onDelete: () => void
+  deleting: boolean
 }) {
   const isOverdue = task.due_date && new Date(task.due_date) < new Date() && !['done','cancelled'].includes(task.status)
   return (
@@ -235,7 +296,7 @@ function KanbanCard({ task, onDragStart, onDragEnd }: {
     >
       <div className="flex items-start gap-2">
         <span className={cn('mt-1 h-1.5 w-1.5 rounded-full flex-shrink-0', PRIORITY_DOT[task.priority] ?? 'bg-slate-500')} />
-        <p className={cn('text-xs text-slate-300 leading-relaxed', task.status === 'done' && 'line-through text-slate-600')}>
+        <p className={cn('flex-1 text-xs text-slate-300 leading-relaxed', task.status === 'done' && 'line-through text-slate-600')}>
           {task.title}
         </p>
       </div>
@@ -246,6 +307,14 @@ function KanbanCard({ task, onDragStart, onDragEnd }: {
           {formatDate(task.due_date)}
         </div>
       )}
+      <div className="mt-2 flex justify-end gap-1 border-t border-slate-800 pt-2">
+        <button type="button" aria-label={`تعديل ${task.title}`} onClick={onEdit} className="rounded p-1 text-slate-500 hover:bg-slate-800 hover:text-cyan-300">
+          <Edit2 className="h-3 w-3" />
+        </button>
+        <button type="button" aria-label={`أرشفة ${task.title}`} onClick={onDelete} disabled={deleting} className="rounded p-1 text-slate-500 hover:bg-red-500/10 hover:text-red-300 disabled:opacity-40">
+          <Trash2 className="h-3 w-3" />
+        </button>
+      </div>
     </div>
   )
 }
