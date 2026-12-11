@@ -48,7 +48,7 @@ This is strong evidence that the initial schema was installed manually (or outsi
    supabase db diff --remote --schema public,extensions
    ```
    Both `db dump` and `db diff` are inspection steps; do not apply their output.
-3. Compare the complete hosted schema with `20261208215956_initial_schema.sql`: tables, column types, enum types and values, nullability, defaults, primary/foreign/unique/check constraints, indexes, functions, triggers, RLS flags, policies, grants, and extensions. Use an isolated local/shadow database with only the baseline migration to compare the baseline itself; use the full `db diff` output to inspect the remaining 002–013 changes. Resolve any unexpected baseline difference before recording the baseline. Do not infer that the schema is identical from the column-name check alone.
+3. Compare the complete hosted schema with `20261208215956_initial_schema.sql`: tables, column types, enum types and values, nullability, defaults, primary/foreign/unique/check constraints, indexes, functions, triggers, RLS flags, policies, grants, and extensions. Use an isolated local/shadow database with only the baseline migration to compare the baseline itself; use the full `db diff` output to inspect the remaining 002–016 changes. Resolve any unexpected baseline difference before recording the baseline. Do not infer that the schema is identical from the column-name check alone.
 4. **Only when the comparison proves that migration 001 is already fully present**, record that baseline in Supabase's migration history without executing its SQL again:
    ```bash
    supabase migration repair 20261208215956 --status applied --remote
@@ -58,8 +58,8 @@ This is strong evidence that the initial schema was installed manually (or outsi
    ```bash
    supabase db push --dry-run --remote
    ```
-   The preview must list only the timestamped migrations `20261211000002` through `20261211000014`, in order. If it proposes 001, unexpected migrations, a reset, or destructive DDL, stop and reconcile the baseline.
-6. Review the dry-run output and the SQL, then take a fresh backup. Applying migrations 002–014 to this existing project is a **production database change** and requires explicit release approval. After approval, only one operator should execute:
+   The preview must list only the timestamped migrations `20261211000002` through `20261211000016`, in order. If it proposes 001, unexpected migrations, a reset, or destructive DDL, stop and reconcile the baseline.
+6. Review the dry-run output and the SQL, then take a fresh backup. Applying migrations 002–016 to this existing project is a **production database change** and requires explicit release approval. After approval, only one operator should execute:
    ```bash
    supabase db push --remote
    supabase migration list --remote
@@ -84,6 +84,8 @@ This is strong evidence that the initial schema was installed manually (or outsi
 | 012 | Email-bound, one-time team invitation acceptance; automatic email delivery is not configured |
 | 013 | Atomic team-seat reservations with an organization-scoped advisory lock; removes direct client invitation writes |
 | 014 | Enforces the current single-organization-per-account model; aborts if existing duplicate memberships are found |
+| 015 | Adds organization-scoped knowledge-document access; confidential documents remain owner/admin only |
+| 016 | Completes organization/profile/team reads, CRM relationship-table policies, approval visibility, notification column grants, integration access, invitation metadata access, and system-settings policies |
 
 ## Explicit stop conditions
 
@@ -120,3 +122,18 @@ The hosted schema was also checked against the objects introduced by later migra
 - The live project contains one organization. The 5 existing agents are baseline records, not proof that the 15-agent specialist registry is fully provisioned.
 
 This confirms that the production database is still substantially behind the feature migrations even though the CI disposable database can apply all 14 migrations. Do not enable automation or claim the specialist suite is live until the feature migrations are safely adopted and verified.
+
+
+## Latest migration-chain reconciliation (2026-12-11)
+
+The active hardening branch now contains migrations **001–016**, not 001–014. The repository README and this adoption runbook must stay aligned with that complete chain. The hosted project still has no migration ledger table, so none of migrations 002–016 can be assumed applied.
+
+A fresh read-only catalog query on the hosted project reconfirmed the critical blockers:
+
+- RLS remains disabled on `agent_messages`, `communication_records`, `invitations`, `sales_opportunities`, and `system_settings`.
+- Eight RLS-enabled tables have zero policies: `agent_executions`, `approval_decisions`, `contacts`, `integrations`, `knowledge_documents`, `organization_members`, `organizations`, and `profiles`. These are fail-closed for ordinary client access, but application flows may fail until intended policies are installed and verified.
+- `get_user_org_id()` and `get_user_role(uuid)` remain SECURITY DEFINER with no configured `search_path`; both are executable by `anon` in the current catalog. `update_updated_at()` also has no configured `search_path`.
+- Broad table-level grants remain on sensitive tables, including notifications. The intended column-only notification update policy is not live.
+- The migration ledger relation `supabase_migrations.schema_migrations` is currently absent; this is not evidence that the schema is empty.
+
+This update is documentation only. No hosted database mutation, migration repair, credential rotation, or deployment was performed. Continue with a verified restorable backup, complete baseline schema comparison, isolated Supabase dry-run, and authenticated role-matrix tests before any production migration approval.
