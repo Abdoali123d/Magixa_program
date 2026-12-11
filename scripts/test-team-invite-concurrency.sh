@@ -38,8 +38,14 @@ successes=0
 [[ "$status_a" -eq 0 ]] && successes=$((successes + 1))
 [[ "$status_b" -eq 0 ]] && successes=$((successes + 1))
 
-if [[ "$successes" -ne 1 ]]; then
-  echo "Expected exactly one concurrent team invitation to reserve the last seat; got $successes." >&2
+rejections=0
+grep -q 'team_capacity_reached' "$tmp_dir/a.err" && rejections=$((rejections + 1))
+grep -q 'team_capacity_reached' "$tmp_dir/b.err" && rejections=$((rejections + 1))
+
+stored="$(psql "$DATABASE_URL" -X -q -A -t -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.invitations WHERE email IN ('race-a@example.test', 'race-b@example.test') AND accepted_at IS NULL;")"
+
+if [[ "$successes" -ne 1 || "$rejections" -ne 1 || "$stored" != "1" ]]; then
+  echo "Expected one success, one capacity rejection, and one stored invitation; got successes=$successes rejections=$rejections stored=$stored." >&2
   cat "$tmp_dir/a.err" "$tmp_dir/b.err" >&2
   exit 1
 fi
