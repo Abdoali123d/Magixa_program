@@ -17,6 +17,7 @@ interface ProjectModalProps {
     start_date?: string
     deadline?: string
     budget_egp?: number
+    actual_cost_egp?: number
     customer_id?: string
   }
 }
@@ -48,6 +49,7 @@ export function ProjectModal({ onClose, onSaved, initialData }: ProjectModalProp
     start_date: initialData?.start_date ?? '',
     deadline: initialData?.deadline ?? '',
     budget_egp: initialData?.budget_egp ?? '',
+    actual_cost_egp: initialData?.actual_cost_egp ?? '',
   })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -64,6 +66,7 @@ export function ProjectModal({ onClose, onSaved, initialData }: ProjectModalProp
     const payload = {
       ...form,
       budget_egp: form.budget_egp ? Number(form.budget_egp) : undefined,
+      actual_cost_egp: form.actual_cost_egp ? Number(form.actual_cost_egp) : undefined,
       start_date: form.start_date || undefined,
       deadline: form.deadline || undefined,
     }
@@ -185,6 +188,16 @@ export function ProjectModal({ onClose, onSaved, initialData }: ProjectModalProp
             <input
               type="number" min="0" step="100"
               value={form.budget_egp} onChange={e => set('budget_egp', e.target.value)}
+              className="h-9 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none"
+              placeholder="0"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-300 mb-1.5">التكلفة الفعلية (ج.م) — اختياري</label>
+            <input
+              type="number" min="0" step="100"
+              value={form.actual_cost_egp} onChange={e => set('actual_cost_egp', e.target.value)}
               className="h-9 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none"
               placeholder="0"
             />

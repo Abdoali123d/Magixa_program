@@ -1,3 +1,4 @@
+import 'server-only'
 /**
  * MAGIXA AI — Unified AI Provider
  *

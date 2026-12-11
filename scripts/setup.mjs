@@ -5,6 +5,7 @@
  * 1. Creates the first admin user via Supabase Auth
  * 2. Creates the MAGIXA organization
  * 3. Links the user as organization owner
+ * 4. Verifies the complete database migration set is already installed
  *
  * Usage:
  *   node scripts/setup.mjs
@@ -106,14 +107,71 @@ if (schemaCheck) {
   console.error('')
   console.error('Please apply the migration first:')
   console.error('1. Go to: https://supabase.com/dashboard/project/hvtbzxfwgecjqpsokvwg/sql/new')
-  console.error('2. Copy & paste: supabase/migrations/001_initial_schema.sql')
+  console.error('2. Copy & paste: supabase/migrations/20261208215956_initial_schema.sql')
   console.error('3. Click Run')
   console.error('4. Then re-run this script')
   console.error('')
   console.error(`Error: ${schemaCheck.message}`)
   process.exit(1)
 }
-console.log('✅ Database schema detected')
+console.log('✅ Database baseline detected')
+console.log('')
+
+// Refuse to create an account or organization against a partially migrated database.
+const REQUIRED_TABLES = [
+  'marketing_campaigns',
+  'ai_usage_limits',
+  'automation_runs',
+  'automation_events',
+  'approval_action_executions',
+  'automation_task_effects',
+  'contacts',
+  'sales_opportunities',
+  'communication_records',
+  'system_settings',
+  'agent_messages',
+  'agent_executions',
+  'approval_decisions',
+  'integrations',
+  'invitations',
+  'profiles',
+  'organization_members',
+  'knowledge_documents',
+]
+
+const migrationChecks = await Promise.all(
+  REQUIRED_TABLES.map(async table => {
+    const { error } = await adminClient.from(table).select('*', { head: true, count: 'exact' }).limit(1)
+    return { table, error }
+  })
+)
+const missingMigrations = migrationChecks
+  .filter(check => check.error)
+  .map(check => check.table)
+
+if (missingMigrations.length > 0) {
+  console.error('❌ Database migrations are incomplete.')
+  console.error('Missing or inaccessible tables:', missingMigrations.join(', '))
+  console.error('Complete migrations 001–016 before creating the first user or organization.')
+  console.error('For an existing project with an empty migration history, follow docs/EXISTING_SUPABASE_ADOPTION.md.')
+  process.exit(1)
+}
+
+const { data: schemaVersion, error: schemaVersionError } = await adminClient
+  .from('magixa_schema_version')
+  .select('version')
+  .eq('version', '20261211000016')
+  .maybeSingle()
+
+if (schemaVersionError || !schemaVersion) {
+  console.error('❌ Database hardening migrations 001–016 are not fully installed.')
+  console.error('The private schema readiness marker from migration 016 is missing.')
+  console.error('Do not create users or organizations in a partially migrated database.')
+  console.error('For an existing project, follow docs/EXISTING_SUPABASE_ADOPTION.md.')
+  process.exit(1)
+}
+
+console.log('✅ Database migrations 001–016 detected; private readiness marker verified')
 console.log('')
 
 // Check if org already exists
@@ -200,20 +258,31 @@ if (memberError) {
 }
 console.log('✅ User added as organization owner')
 
-// 5. Seed default agents
+// 5. Seed default agents. Migration 009 also provisions these for existing organizations.
 const AGENTS = [
-  { name: 'CEO / Executive Agent', slug: 'ceo', description: 'يفهم الوضع العام ويحدد الأولويات', system_prompt: 'أنت المدير التنفيذي الرقمي لـ MAGIXA. تحلل الأداء وتحدد الأولويات وتنسق الوكلاء الآخرين.', allowed_tools: ['company_data_read','reports_read','tasks_read'], permission_level: 'admin' },
-  { name: 'CRM & Sales Agent', slug: 'crm', description: 'يدير العملاء المحتملين وفرص المبيعات', system_prompt: 'أنت وكيل CRM لـ MAGIXA. تدير العملاء المحتملين وتكتشف التكرار وتتابع الفرص.', allowed_tools: ['leads_read','leads_write','customers_read','opportunities_write'], permission_level: 'member' },
-  { name: 'Project Manager Agent', slug: 'pm', description: 'يخطط المشاريع ويتابع المهام', system_prompt: 'أنت مدير المشاريع الرقمي لـ MAGIXA. تخطط وتتابع وتكتشف التأخير.', allowed_tools: ['projects_read','tasks_read','tasks_write'], permission_level: 'member' },
-  { name: 'Marketing Strategy Agent', slug: 'marketing', description: 'يخطط استراتيجيات التسويق', system_prompt: 'أنت وكيل التسويق لـ MAGIXA. تقترح استراتيجيات نمو عضوية وحملات منخفضة التكلفة.', allowed_tools: ['web_search','content_read'], permission_level: 'member' },
-  { name: 'Finance Agent', slug: 'finance', description: 'يتابع الإيرادات والمصروفات', system_prompt: 'أنت وكيل المالية لـ MAGIXA. تحلل البيانات المالية المُدخلة وتعد التقارير.', allowed_tools: ['finance_read'], permission_level: 'admin' },
+  { name: 'CEO / Executive Agent', slug: 'ceo', description: 'يراجع مؤشرات الشركة ويحدد الأولويات بناءً على السجلات الفعلية', system_prompt: 'أنت الوكيل التنفيذي لـ MAGIXA. حلل البيانات المؤسسية المتاحة، وافصل بوضوح بين الحقائق المسجلة والتقديرات والتوصيات والبيانات الناقصة. لا تخترع أرقامًا ولا تدّعِ تنفيذ إجراءات.', allowed_tools: ['company_data_read','reports_read','tasks_read'], permission_level: 'admin' },
+  { name: 'Business Strategy Agent', slug: 'strategy', description: 'يحلل فرص النمو والقطاعات وخيارات الشركة', system_prompt: 'أنت وكيل استراتيجية الأعمال في MAGIXA. قدم توصيات واقعية تناسب فريقًا صغيرًا وميزانية محدودة، وحدد الافتراضات والمخاطر وما يحتاج تحققًا خارجيًا.', allowed_tools: ['company_data_read','reports_read'], permission_level: 'member' },
+  { name: 'Lead Research Agent', slug: 'lead-research', description: 'يحلل سجل العملاء الحالي ويقترح فرصًا تحتاج تحققًا', system_prompt: 'أنت وكيل بحث العملاء. راجع سجلات العملاء المحتملين الحالية واكتشف الفرص والفجوات والتكرار. لا تدّعِ إجراء بحث ويب أو العثور على منشآت جديدة؛ لا يوجد مصدر بحث خارجي متصل في هذا المسار.', allowed_tools: ['leads_read','opportunities_read'], permission_level: 'member' },
+  { name: 'CRM & Sales Agent', slug: 'crm', description: 'يحلل العملاء المحتملين وفرص البيع وسجل التواصل', system_prompt: 'أنت وكيل CRM والمبيعات. اعتمد على السجلات المتاحة فقط، ولفت الانتباه إلى العملاء المحظورين أو غير المهتمين أو الذين سبق التواصل معهم. لا تنشئ أو تعدل سجلات.', allowed_tools: ['leads_read','customers_read','opportunities_read','communications_read'], permission_level: 'member' },
+  { name: 'Sales Message Agent', slug: 'sales-msg', description: 'يجهز مسودات رسائل بيع شخصية دون إرسالها', system_prompt: 'أنت وكيل صياغة رسائل المبيعات لـ MAGIXA. اكتب رسائل مصرية قصيرة وطبيعية، ولا تدّعِ علاقة سابقة أو بحثًا لم يحدث. المسودات فقط؛ لا ترسل رسائل.', allowed_tools: ['leads_read','communications_read','messages_draft'], permission_level: 'member' },
+  { name: 'Marketing Strategy Agent', slug: 'marketing', description: 'يراجع المحتوى الحالي ويقترح تسويقًا عضويًا عمليًا', system_prompt: 'أنت وكيل التسويق لـ MAGIXA. أعط أفكارًا عضوية قليلة التكلفة، واستند إلى المحتوى المسجل عند توفره. لا تدّعِ الاطلاع على تحليلات منصات خارجية أو تشغيل حملات.', allowed_tools: ['content_read','company_data_read'], permission_level: 'member' },
+  { name: 'Content Creation Agent', slug: 'content', description: 'ينشئ مسودات محتوى مخصصة للمنصات المختلفة', system_prompt: 'أنت وكيل إنشاء المحتوى. اكتب مسودات خاصة بكل منصة، ولا تخترع نتائج أو عملاء أو مشاريع. النشر والجدولة غير متاحين من هذا المسار.', allowed_tools: ['content_read','brand_guidelines_read'], permission_level: 'member' },
+  { name: 'LinkedIn Agent', slug: 'linkedin', description: 'يحلل مسودات لينكدإن ويجهز محتوى ومقترحات', system_prompt: 'أنت وكيل LinkedIn. جهز أفكارًا ومسودات فقط اعتمادًا على البيانات الداخلية المتاحة. لا تكشط LinkedIn ولا ترسل دعوات أو رسائل ولا تعدل الصفحة.', allowed_tools: ['content_read'], permission_level: 'admin' },
+  { name: 'Customer Support Agent', slug: 'support', description: 'يراجع العملاء وسجل التواصل ويقترح ردود الدعم', system_prompt: 'أنت وكيل دعم العملاء. راعِ خصوصية كل عميل ولا تعد بحل أو موعد غير موثق. جهز ردودًا مقترحة فقط ولا تتواصل خارجيًا.', allowed_tools: ['customers_read','communications_read'], permission_level: 'member' },
+  { name: 'Project Manager Agent', slug: 'pm', description: 'يراجع المشروعات والمهام والمواعيد المسجلة', system_prompt: 'أنت مدير المشاريع الرقمي. حلل حالات المشروعات والمهام والمواعيد المسجلة، وحدد العوائق والمخاطر. اقترح المهام ولا تنشئها أو تعدلها.', allowed_tools: ['projects_read','tasks_read'], permission_level: 'member' },
+  { name: 'Software Architect Agent', slug: 'architect', description: 'يراجع وثائق الشركة والمشروعات ويقترح تصميمًا تقنيًا', system_prompt: 'أنت مهندس معماري برمجي. اشرح المفاضلات واختر أبسط حل قابل للصيانة، ولا تدّعِ فحص مستودع أو نظام لم يتم تزويدك به.', allowed_tools: ['knowledge_read','projects_read'], permission_level: 'admin' },
+  { name: 'Developer Agent', slug: 'developer', description: 'يحلل المتطلبات والوثائق ويقترح تغييرات برمجية', system_prompt: 'أنت وكيل التطوير. يمكنك تحليل النصوص والوثائق المرفقة في سياق المؤسسة فقط. لا يوجد وصول GitHub أو Shell أو تعديل ملفات أو قواعد إنتاج في هذا المسار.', allowed_tools: ['knowledge_read','projects_read'], permission_level: 'admin' },
+  { name: 'QA & Security Agent', slug: 'qa', description: 'يراجع معلومات المشروعات ووثائق الجودة والأمان', system_prompt: 'أنت وكيل QA والأمان. حدد المخاطر والاختبارات المطلوبة، ولا تدّعِ تشغيل فحوصات أو اكتشاف ثغرات عبر مسح لم يحدث.', allowed_tools: ['knowledge_read','projects_read','tasks_read'], permission_level: 'admin' },
+  { name: 'Finance Agent', slug: 'finance', description: 'يحلل المعاملات المالية المسجلة للمالك والمدير فقط', system_prompt: 'أنت وكيل المالية. استخدم المعاملات المسجلة فقط، وميّز الإيراد المحصل عن الفرص والتوقعات، ولا تخترع أي معاملة أو ربح.', allowed_tools: ['finance_read'], permission_level: 'admin' },
+  { name: 'Research Agent', slug: 'research', description: 'يلخص قاعدة المعرفة الداخلية ويفصل المعلومات الناقصة', system_prompt: 'أنت وكيل البحث. لخص مستندات قاعدة المعرفة المتاحة، واذكر المصدر الداخلي عند الإمكان. لا تدّعِ البحث على الويب أو التحقق من مصادر خارجية.', allowed_tools: ['knowledge_read'], permission_level: 'member' },
 ]
 
-const { error: agentError } = await adminClient.from('agents').insert(
-  AGENTS.map(a => ({ ...a, organization_id: org.id, status: 'active' }))
+const { error: agentError } = await adminClient.from('agents').upsert(
+  AGENTS.map(a => ({ ...a, organization_id: org.id, status: 'active' })),
+  { onConflict: 'organization_id,slug', ignoreDuplicates: true }
 )
 if (agentError) console.warn('⚠️  Agents seed:', agentError.message)
-else console.log(`✅ ${AGENTS.length} default agents created`)
+else console.log('✅ ' + AGENTS.length + ' default agents ensured')
 
 // 6. Seed knowledge base with MAGIXA company info
 const { error: kbError } = await adminClient.from('knowledge_documents').insert([
@@ -285,7 +354,7 @@ console.log(`Org:      ${org.name}`)
 console.log(`Org ID:   ${org.id}`)
 console.log('')
 console.log('Next steps:')
-console.log('1. Add OPENAI_API_KEY to .env.local to enable AI agents')
+console.log('1. Add GROQ_API_KEY or OPENAI_API_KEY to .env.local to enable AI agents')
 console.log('2. Run: npm run dev')
 console.log('3. Open: http://localhost:3000')
 console.log('4. Login with the credentials above')

@@ -1,214 +1,246 @@
 'use client'
 
-import { Bot, Shield, AlertTriangle, CheckCircle2, XCircle, Wrench, Sparkles } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { Bot, Shield, AlertTriangle, CheckCircle2, XCircle, RefreshCw, Clock3, History } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 
-const AGENTS = [
-  {
-    id: 'ceo', name: 'CEO / Executive Agent', nameAr: 'المدير التنفيذي',
-    description: 'يفهم الوضع العام للشركة ويحدد الأولويات ويحلل المخاطر',
-    tools: ['company_data_read', 'reports_read', 'tasks_read'],
-    permissionLevel: 'admin',
-    status: 'needs_api',
-    category: 'strategy',
-  },
-  {
-    id: 'strategy', name: 'Business Strategy Agent', nameAr: 'وكيل الاستراتيجية',
-    description: 'يبحث فرص الأعمال ويحلل السوق ويقيّم الأفكار الجديدة',
-    tools: ['web_search', 'market_research', 'reports_read'],
-    permissionLevel: 'member',
-    status: 'needs_api',
-    category: 'strategy',
-  },
-  {
-    id: 'lead-research', name: 'Lead Research Agent', nameAr: 'وكيل بحث العملاء',
-    description: 'يبحث عملاء محتملين في الإسكندرية والسوق المصري عبر مصادر معتمدة',
-    tools: ['web_search', 'leads_write', 'leads_read'],
-    permissionLevel: 'member',
-    status: 'needs_api',
-    category: 'sales',
-  },
-  {
-    id: 'crm', name: 'CRM & Sales Agent', nameAr: 'وكيل CRM والمبيعات',
-    description: 'يدير العملاء المحتملين ويتابع فرص المبيعات ويكتشف التكرار',
-    tools: ['leads_read', 'leads_write', 'customers_read', 'opportunities_write'],
-    permissionLevel: 'member',
-    status: 'needs_api',
-    category: 'sales',
-  },
-  {
-    id: 'sales-msg', name: 'Sales Message Agent', nameAr: 'وكيل الرسائل التسويقية',
-    description: 'يكتب رسائل واتساب طبيعية بالعربية المصرية — مسودة فقط، لا يرسل',
-    tools: ['leads_read', 'customers_read', 'messages_draft'],
-    permissionLevel: 'member',
-    status: 'needs_api',
-    category: 'sales',
-  },
-  {
-    id: 'marketing', name: 'Marketing Strategy Agent', nameAr: 'وكيل التسويق',
-    description: 'يخطط استراتيجيات التسويق العضوي والحملات منخفضة التكلفة',
-    tools: ['web_search', 'content_read', 'campaigns_write'],
-    permissionLevel: 'member',
-    status: 'needs_api',
-    category: 'marketing',
-  },
-  {
-    id: 'content', name: 'Content Creation Agent', nameAr: 'وكيل إنشاء المحتوى',
-    description: 'ينشئ محتوى مخصصاً لكل منصة — فيسبوك، إنستغرام، لينكدإن، تيك توك',
-    tools: ['content_write', 'brand_guidelines_read'],
-    permissionLevel: 'member',
-    status: 'needs_api',
-    category: 'marketing',
-  },
-  {
-    id: 'linkedin', name: 'LinkedIn Agent', nameAr: 'وكيل لينكدإن',
-    description: 'يحلل الصفحة ويجهز المنشورات — النشر يتطلب موافقة صريحة',
-    tools: ['linkedin_read', 'content_draft'],
-    permissionLevel: 'admin',
-    status: 'needs_integration',
-    category: 'marketing',
-  },
-  {
-    id: 'support', name: 'Customer Support Agent', nameAr: 'وكيل دعم العملاء',
-    description: 'ينظم الاستفسارات ويصنف الطلبات ويجهز الردود',
-    tools: ['tickets_read', 'tickets_write', 'customers_read'],
-    permissionLevel: 'member',
-    status: 'needs_api',
-    category: 'operations',
-  },
-  {
-    id: 'pm', name: 'Project Manager Agent', nameAr: 'وكيل إدارة المشاريع',
-    description: 'يخطط المشاريع ويتابع المهام ويكتشف التأخير والعوائق',
-    tools: ['projects_read', 'tasks_read', 'tasks_write', 'milestones_read'],
-    permissionLevel: 'member',
-    status: 'needs_api',
-    category: 'operations',
-  },
-  {
-    id: 'architect', name: 'Software Architect Agent', nameAr: 'وكيل المعمار البرمجي',
-    description: 'يحلل المتطلبات ويصمم الأنظمة ويوثق القرارات التقنية',
-    tools: ['knowledge_read', 'projects_read', 'docs_write'],
-    permissionLevel: 'admin',
-    status: 'needs_api',
-    category: 'technical',
-  },
-  {
-    id: 'developer', name: 'Developer Agent', nameAr: 'وكيل التطوير',
-    description: 'يساعد في الكود ويراجع التغييرات — لا وصول مباشر لقواعد الإنتاج',
-    tools: ['code_read', 'code_draft', 'github_read'],
-    permissionLevel: 'admin',
-    status: 'needs_api',
-    category: 'technical',
-  },
-  {
-    id: 'qa', name: 'QA & Security Agent', nameAr: 'وكيل الجودة والأمان',
-    description: 'يراجع الجودة ويكتشف الثغرات الأمنية ويجهز تقارير الإصدار',
-    tools: ['code_read', 'tests_read', 'security_scan'],
-    permissionLevel: 'admin',
-    status: 'needs_api',
-    category: 'technical',
-  },
-  {
-    id: 'finance', name: 'Finance Agent', nameAr: 'وكيل المالية',
-    description: 'يتابع الإيرادات والمصروفات ويعد التقارير المالية',
-    tools: ['finance_read'],
-    permissionLevel: 'admin',
-    status: 'needs_api',
-    category: 'finance',
-  },
-  {
-    id: 'research', name: 'Research Agent', nameAr: 'وكيل البحث',
-    description: 'يبحث التوثيق التقني ويقارن الأدوات ويلخص المصادر',
-    tools: ['web_search', 'knowledge_write'],
-    permissionLevel: 'member',
-    status: 'needs_api',
-    category: 'research',
-  },
-]
-
-const CATEGORY_LABELS: Record<string, string> = {
-  strategy: 'الاستراتيجية',
-  sales: 'المبيعات',
-  marketing: 'التسويق',
-  operations: 'العمليات',
-  technical: 'التقني',
-  finance: 'المالية',
-  research: 'البحث',
+type Agent = {
+  id: string
+  name: string
+  slug: string
+  description: string | null
+  permission_level: 'owner' | 'admin' | 'member'
+  status: 'active' | 'disabled' | 'error'
+  last_active_at: string | null
 }
 
-const categories = [...new Set(AGENTS.map(a => a.category))]
+type Execution = {
+  id: string
+  agent_id: string
+  agent_name: string
+  status: 'running' | 'completed' | 'failed' | 'cancelled'
+  input: { task?: string }
+  error_message: string | null
+  tokens_used: number | null
+  started_at: string
+  completed_at: string | null
+}
 
-function StatusBadge({ status }: { status: string }) {
-  if (status === 'active') return <Badge variant="green" className="text-[10px]"><CheckCircle2 className="h-3 w-3" /> نشط</Badge>
-  if (status === 'needs_api') return <Badge variant="yellow" className="text-[10px]"><AlertTriangle className="h-3 w-3" /> يحتاج API</Badge>
-  if (status === 'needs_integration') return <Badge variant="orange" className="text-[10px]"><Wrench className="h-3 w-3" /> يحتاج تكامل</Badge>
-  return <Badge className="text-[10px]"><XCircle className="h-3 w-3" /> معطّل</Badge>
+type RegistryResponse = {
+  agents: Agent[]
+  history: Execution[]
+  canManage: boolean
+}
+
+const statusLabels: Record<Agent['status'], string> = {
+  active: 'نشط',
+  disabled: 'معطّل',
+  error: 'خطأ',
+}
+
+const executionLabels: Record<Execution['status'], string> = {
+  running: 'قيد التشغيل',
+  completed: 'اكتمل',
+  failed: 'فشل',
+  cancelled: 'أُلغي',
+}
+
+function formatDate(value: string | null) {
+  if (!value) return 'لم يعمل بعد'
+  return new Intl.DateTimeFormat('ar-EG', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Africa/Cairo',
+  }).format(new Date(value))
 }
 
 export function AgentsRegistry() {
+  const [data, setData] = useState<RegistryResponse | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [changing, setChanging] = useState<string | null>(null)
+
+  const loadRegistry = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const response = await fetch('/api/agents', { cache: 'no-store' })
+      const payload = await response.json()
+      if (!response.ok) throw new Error(payload.error ?? 'تعذر تحميل سجل الوكلاء')
+      setData(payload as RegistryResponse)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'حدث خطأ غير متوقع')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+
+    fetch('/api/agents', { cache: 'no-store' })
+      .then(async response => {
+        const payload = await response.json()
+        if (!response.ok) throw new Error(payload.error ?? 'تعذر تحميل سجل الوكلاء')
+        if (active) setData(payload as RegistryResponse)
+      })
+      .catch(err => {
+        if (active) setError(err instanceof Error ? err.message : 'حدث خطأ غير متوقع')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  async function toggleAgent(agent: Agent) {
+    const nextStatus = agent.status === 'active' ? 'disabled' : 'active'
+    setChanging(agent.id)
+    setError('')
+    try {
+      const response = await fetch('/api/agents', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ agent_id: agent.id, status: nextStatus }),
+      })
+      const payload = await response.json()
+      if (!response.ok) throw new Error(payload.error ?? 'تعذر تغيير حالة الوكيل')
+      await loadRegistry()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر تغيير حالة الوكيل')
+    } finally {
+      setChanging(null)
+    }
+  }
+
+  const agents = data?.agents ?? []
+  const history = data?.history ?? []
+
   return (
     <div className="flex flex-col gap-6 animate-fade-in">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-slate-100">سجل الوكلاء الذكيين</h2>
-          <p className="text-sm text-slate-500 mt-0.5">{AGENTS.length} وكيل متخصص</p>
+          <p className="mt-1 text-sm text-slate-500">
+            {loading ? 'جارٍ تحميل الوكلاء...' : agents.length + ' وكيل مسجل في المؤسسة'}
+          </p>
         </div>
-        <div className="flex items-center gap-2 rounded-lg border border-cyan-500/20 bg-cyan-500/5 px-3 py-2">
-          <Sparkles className="h-4 w-4 text-cyan-400" />
-          <span className="text-xs text-cyan-300">
-            للتفعيل المجاني: أضف <code className="font-mono bg-cyan-500/10 px-1 rounded">GROQ_API_KEY</code> في .env.local — سجّل على{' '}
-            <a href="https://console.groq.com" target="_blank" rel="noopener noreferrer" className="underline">console.groq.com</a>
-          </span>
-        </div>
+        <button
+          type="button"
+          onClick={() => void loadRegistry()}
+          disabled={loading}
+          className="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300 hover:bg-slate-800 disabled:opacity-50"
+        >
+          <RefreshCw className="h-3.5 w-3.5" />
+          تحديث البيانات
+        </button>
       </div>
 
-      {categories.map(category => (
-        <div key={category}>
-          <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">
-            {CATEGORY_LABELS[category]}
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {AGENTS.filter(a => a.category === category).map(agent => (
-              <Card key={agent.id} className="hover:border-slate-700 transition-colors">
-                <CardContent className="p-4">
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <div className="flex items-center gap-2">
-                      <div className="h-8 w-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center">
-                        <Bot className="h-4 w-4 text-cyan-400" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-slate-200">{agent.nameAr}</p>
-                        <p className="text-[10px] text-slate-600">{agent.name}</p>
-                      </div>
-                    </div>
-                    <StatusBadge status={agent.status} />
-                  </div>
-                  <p className="text-xs text-slate-400 mb-3 leading-relaxed">{agent.description}</p>
-                  <div className="flex flex-wrap gap-1">
-                    {agent.tools.slice(0, 3).map(tool => (
-                      <span key={tool} className="text-[10px] rounded px-1.5 py-0.5 bg-slate-800 border border-slate-700 text-slate-500 font-mono">
-                        {tool}
-                      </span>
-                    ))}
-                    {agent.tools.length > 3 && (
-                      <span className="text-[10px] rounded px-1.5 py-0.5 bg-slate-800 border border-slate-700 text-slate-600">
-                        +{agent.tools.length - 3}
-                      </span>
-                    )}
-                  </div>
-                  <div className="mt-3 flex items-center gap-1.5">
-                    <Shield className="h-3 w-3 text-slate-600" />
-                    <span className="text-[10px] text-slate-600">
-                      صلاحية: {agent.permissionLevel === 'admin' ? 'مدير' : 'عضو'}
-                    </span>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+      {error && (
+        <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
+          {error}
         </div>
-      ))}
+      )}
+
+      {!loading && !error && agents.length === 0 && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-amber-200">
+          لا يوجد وكلاء مهيؤون لهذه المؤسسة. طبّق migrations من 001 إلى 009 أولاً.
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {agents.map(agent => (
+          <Card key={agent.id} className="transition-colors hover:border-slate-700">
+            <CardContent className="p-4">
+              <div className="mb-3 flex items-start justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-700 bg-slate-800">
+                    <Bot className="h-4 w-4 text-cyan-400" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-slate-100">{agent.name}</p>
+                    <p className="text-[10px] text-slate-500">{agent.slug}</p>
+                  </div>
+                </div>
+                <Badge variant={agent.status === 'active' ? 'green' : agent.status === 'error' ? 'red' : 'default'}>
+                  {agent.status === 'active' ? <CheckCircle2 className="h-3 w-3" /> : agent.status === 'error' ? <AlertTriangle className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
+                  {statusLabels[agent.status]}
+                </Badge>
+              </div>
+
+              <p className="mb-3 min-h-10 text-xs leading-relaxed text-slate-400">
+                {agent.description || 'لا يوجد وصف مسجل لهذا الوكيل.'}
+              </p>
+
+              <div className="mb-3 flex items-center gap-1.5">
+                <Shield className="h-3 w-3 text-slate-600" />
+                <span className="text-[10px] text-slate-500">
+                  الصلاحية المطلوبة: {agent.permission_level === 'member' ? 'عضو' : agent.permission_level === 'admin' ? 'مدير' : 'مالك'}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 border-t border-slate-800 pt-3">
+                <span className="flex items-center gap-1 text-[10px] text-slate-500">
+                  <Clock3 className="h-3 w-3" />
+                  {formatDate(agent.last_active_at)}
+                </span>
+                {data?.canManage && (
+                  <button
+                    type="button"
+                    onClick={() => void toggleAgent(agent)}
+                    disabled={changing === agent.id}
+                    className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-[11px] text-slate-200 hover:border-cyan-500/40 hover:bg-cyan-500/5 disabled:opacity-50"
+                  >
+                    {changing === agent.id ? 'جارٍ الحفظ...' : agent.status === 'active' ? 'تعطيل الوكيل' : 'تفعيل الوكيل'}
+                  </button>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <Card>
+        <CardContent className="p-4">
+          <div className="mb-4 flex items-center gap-2">
+            <History className="h-4 w-4 text-violet-400" />
+            <h3 className="text-sm font-semibold text-slate-100">سجل تشغيل الوكلاء</h3>
+            <span className="text-[10px] text-slate-500">آخر {history.length} تشغيل</span>
+          </div>
+
+          {loading ? (
+            <p className="text-xs text-slate-500">جارٍ تحميل سجل التشغيل...</p>
+          ) : history.length === 0 ? (
+            <p className="rounded-lg border border-slate-800 bg-slate-950 p-4 text-xs text-slate-500">
+              لا توجد تشغيلات مسجلة حتى الآن.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {history.map(execution => (
+                <div key={execution.id} className="flex flex-col gap-2 rounded-lg border border-slate-800 bg-slate-950 p-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-slate-200">{execution.agent_name}</p>
+                    <p className="mt-1 truncate text-xs text-slate-500">{execution.input?.task || 'تشغيل بدون وصف'}</p>
+                    <p className="mt-1 text-[10px] text-slate-600">{formatDate(execution.started_at)}</p>
+                    <p className="mt-1 text-[10px] text-slate-600">
+                      {execution.tokens_used === null || execution.tokens_used === undefined
+                        ? 'استهلاك الرموز غير متاح من المزود'
+                        : `${execution.tokens_used.toLocaleString('ar-EG')} رمز`}
+                    </p>
+                  </div>
+                  <Badge variant={execution.status === 'completed' ? 'green' : execution.status === 'failed' ? 'red' : 'default'}>
+                    {executionLabels[execution.status]}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   )
 }

@@ -36,7 +36,22 @@ export default function LoginPage() {
         return
       }
 
-      router.push('/dashboard')
+      // Honor a same-origin return path (for example, accepting a team invitation).
+      // Never allow an external URL or protocol-relative redirect from the query string.
+      let destination = '/dashboard'
+      const requestedNext = new URLSearchParams(window.location.search).get('next')
+      if (requestedNext?.startsWith('/') && !requestedNext.startsWith('//') && !requestedNext.includes('\\\\')) {
+        try {
+          const candidate = new URL(requestedNext, window.location.origin)
+          if (candidate.origin === window.location.origin) {
+            destination = candidate.pathname + candidate.search + candidate.hash
+          }
+        } catch {
+          // Keep the safe dashboard fallback for malformed return paths.
+        }
+      }
+
+      router.push(destination)
       router.refresh()
     } catch (err) {
       setError(`حدث خطأ غير متوقع: ${err instanceof Error ? err.message : 'network error'}`)

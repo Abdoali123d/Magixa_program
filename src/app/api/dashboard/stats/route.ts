@@ -15,14 +15,24 @@ export async function GET() {
         total_leads: 0, qualified_leads: 0, active_customers: 0,
         open_opportunities: 0, pending_approvals: 0, active_projects: 0,
         overdue_tasks: 0, upcoming_deadlines: 0,
-        recorded_revenue_egp: 0, recorded_expenses_egp: 0,
+        recorded_revenue_egp: null, recorded_expenses_egp: null, finance_access: false,
       },
       activities: [],
     })
   }
 
   try {
-    const stats = await getDashboardStats(supabase, orgId)
+    const { data: membership, error: membershipError } = await supabase
+      .from('organization_members')
+      .select('role')
+      .eq('organization_id', orgId)
+      .eq('user_id', user.id)
+      .maybeSingle()
+
+    if (membershipError) throw membershipError
+
+    const canViewFinance = membership?.role === 'owner' || membership?.role === 'admin'
+    const stats = await getDashboardStats(supabase, orgId, canViewFinance)
 
     // Simple audit log fetch — no FK join to avoid constraint name issues
     const { data: logs } = await supabase
@@ -61,6 +71,7 @@ export async function GET() {
       knowledge_document: 'مستند',
       approval_request: 'طلب موافقة',
       content_item: 'محتوى',
+      marketing_campaign: 'حملة تسويقية',
     }
 
     const activities = (logs ?? []).map(l => ({
@@ -73,15 +84,9 @@ export async function GET() {
     return NextResponse.json({ stats, activities })
   } catch (err: unknown) {
     console.error('Dashboard stats error:', err)
-    return NextResponse.json({
-      stats: {
-        total_leads: 0, qualified_leads: 0, active_customers: 0,
-        open_opportunities: 0, pending_approvals: 0, active_projects: 0,
-        overdue_tasks: 0, upcoming_deadlines: 0,
-        recorded_revenue_egp: 0, recorded_expenses_egp: 0,
-      },
-      activities: [],
-      error: err instanceof Error ? err.message : 'Unknown error',
-    })
+    return NextResponse.json(
+      { error: 'تعذر تحميل بيانات لوحة التحكم كاملة. حاول مرة أخرى.' },
+      { status: 503 }
+    )
   }
 }

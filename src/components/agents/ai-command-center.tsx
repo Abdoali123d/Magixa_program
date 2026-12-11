@@ -3,7 +3,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { Send, Bot, User, AlertCircle, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { cn, timeAgo } from '@/lib/utils'
 
 interface Message {
@@ -13,16 +12,19 @@ interface Message {
   agent?: string
   timestamp: Date
   requiresApproval?: boolean
+  approvalRequestId?: string
+  executionId?: string
+  dataSources?: string[]
   status?: 'thinking' | 'done' | 'error'
 }
 
-const AGENT_SUGGESTIONS = [
-  { label: 'ما هو وضع الشركة الحالي؟', agent: 'CEO Agent' },
-  { label: 'ابحث عن عملاء محتملين في الإسكندرية', agent: 'Lead Research Agent' },
-  { label: 'اقترح استراتيجية تسويقية', agent: 'Marketing Strategy Agent' },
-  { label: 'حلل فرص السوق المتاحة', agent: 'Business Strategy Agent' },
-  { label: 'جهز محتوى لصفحة الفيسبوك', agent: 'Content Creation Agent' },
-  { label: 'راجع مهام المشاريع المتأخرة', agent: 'Project Manager Agent' },
+const QUICK_PROMPTS = [
+  'ساعدني في ترتيب أولويات MAGIXA لهذا الأسبوع',
+  'اقترح قطاعات أعمال يمكن أن تحتاج نظام POS أو إدارة مخزون',
+  'اقترح استراتيجية تسويقية عملية بميزانية صفر',
+  'حلل عرض سعر برمجي وحدد نقاط المخاطرة',
+  'اكتب منشورًا لصفحة MAGIXA عن مشكلة تشغيلية',
+  'ساعدني في تقسيم مشروع برمجي إلى مهام',
 ]
 
 export function AICommandCenter() {
@@ -30,7 +32,7 @@ export function AICommandCenter() {
     {
       id: '0',
       role: 'assistant',
-      content: 'مرحباً! أنا المنسق الرئيسي لـ MAGIXA AI.\n\nيمكنك سؤالي عن أي شيء يتعلق بشركتك وسأوجه طلبك للوكيل المتخصص المناسب.\n\n💡 للتفعيل المجاني: سجّل على https://console.groq.com وأضف GROQ_API_KEY في .env.local',
+      content: 'أهلاً بيك في مركز MAGIXA AI. طلبك بيتوجّه للتخصص المناسب من سجل الوكلاء، والوكيل يقدر يراجع بيانات المؤسسة المسموح له بيها ويسجل نتيجة التشغيل.\n\nالنطاق الحالي تحليلي وقراءة فقط: مفيش بحث ويب مباشر، ولا تعديل سجلات، ولا إرسال واتساب أو بريد، ولا نشر محتوى. أي إجراء خارجي أو حساس لازم يمر بموافقة منفصلة.',
       agent: 'MAGIXA Orchestrator',
       timestamp: new Date(),
       status: 'done',
@@ -95,6 +97,9 @@ export function AICommandCenter() {
                 agent: data.agent ?? 'MAGIXA Orchestrator',
                 status: 'done',
                 requiresApproval: data.requiresApproval,
+                approvalRequestId: data.approvalRequestId,
+                executionId: data.executionId,
+                dataSources: data.dataSources,
               }
             : m
         )
@@ -169,10 +174,22 @@ export function AICommandCenter() {
                   )}
                 </div>
                 {message.requiresApproval && (
-                  <div className="flex items-center gap-1.5 text-xs text-yellow-400">
-                    <AlertCircle className="h-3.5 w-3.5" />
-                    هذا الإجراء يتطلب موافقة
+                  <div className="flex flex-col gap-1 text-xs text-yellow-400">
+                    <div className="flex items-center gap-1.5">
+                      <AlertCircle className="h-3.5 w-3.5" />
+                      تم تسجيل طلب موافقة؛ لم يتم تنفيذ المهمة بعد.
+                    </div>
+                    {message.approvalRequestId && (
+                      <a href="/approvals" className="text-cyan-400 underline underline-offset-2 hover:text-cyan-300">
+                        مراجعة طلب الموافقة {message.approvalRequestId.slice(0, 8)}
+                      </a>
+                    )}
                   </div>
+                )}
+                {message.executionId && (
+                  <span className="text-[10px] text-cyan-500/80 px-1">
+                    تشغيل {message.executionId.slice(0, 8)} · {message.dataSources?.join('، ') || 'بدون بيانات مساندة'}
+                  </span>
                 )}
                 <span className="text-[10px] text-slate-700 px-1">
                   {timeAgo(message.timestamp)}
@@ -220,33 +237,26 @@ export function AICommandCenter() {
             <span className="text-sm font-semibold text-slate-200">اقتراحات سريعة</span>
           </div>
           <div className="space-y-2">
-            {AGENT_SUGGESTIONS.map((s, i) => (
+            {QUICK_PROMPTS.map((prompt, i) => (
               <button
                 key={i}
-                onClick={() => setInput(s.label)}
+                onClick={() => setInput(prompt)}
                 className="w-full text-right rounded-lg border border-slate-800 bg-slate-950 px-3 py-2.5 text-xs text-slate-400 hover:text-slate-200 hover:border-slate-700 hover:bg-slate-900 transition-all"
               >
-                <p className="font-medium text-slate-300">{s.label}</p>
-                <p className="text-slate-600 mt-0.5">{s.agent}</p>
+                <p className="font-medium text-slate-300">{prompt}</p>
               </button>
             ))}
           </div>
         </div>
 
-        {/* Agent status */}
         <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-4">
-          <div className="flex items-center gap-2 mb-3">
+          <div className="flex items-center gap-2 mb-2">
             <Bot className="h-4 w-4 text-violet-400" />
-            <span className="text-sm font-semibold text-slate-200">حالة الوكلاء</span>
+            <span className="text-sm font-semibold text-slate-200">نطاق التنفيذ الحالي</span>
           </div>
-          <div className="space-y-2">
-            {['CEO Agent', 'CRM Agent', 'Marketing Agent', 'PM Agent'].map((agent) => (
-              <div key={agent} className="flex items-center justify-between">
-                <span className="text-xs text-slate-400">{agent}</span>
-                <Badge variant="yellow" className="text-[10px]">تحتاج API</Badge>
-              </div>
-            ))}
-          </div>
+          <p className="text-xs leading-relaxed text-slate-500">
+            الوكلاء يقرؤون بيانات المؤسسة حسب الصلاحية. وكيل إدارة المشاريع يستطيع تجهيز طلب موافقة على مهمة داخلية فقط؛ إنشاء المهمة لا يحدث إلا بعد موافقة المالك أو المدير. لا يوجد إرسال أو نشر خارجي.
+          </p>
         </div>
       </div>
     </div>

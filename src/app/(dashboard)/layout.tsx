@@ -1,11 +1,34 @@
+import { Suspense } from 'react'
+import { connection } from 'next/server'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { Sidebar } from '@/components/layout/sidebar'
 
-// Block prerendering — dashboard requires live session data
-export const instant = false
+function DashboardSessionFallback() {
+  return (
+    <div
+      className="flex h-screen items-center justify-center bg-slate-950 text-slate-400"
+      dir="rtl"
+      aria-live="polite"
+    >
+      جاري تحميل لوحة التحكم...
+    </div>
+  )
+}
 
-export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense fallback={<DashboardSessionFallback />}>
+      <AuthenticatedDashboardLayout>{children}</AuthenticatedDashboardLayout>
+    </Suspense>
+  )
+}
+
+async function AuthenticatedDashboardLayout({ children }: { children: React.ReactNode }) {
+  // Auth SDKs may read the current time while loading a session.
+  // This layout must resolve the session only during an actual request.
+  await connection()
+
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 

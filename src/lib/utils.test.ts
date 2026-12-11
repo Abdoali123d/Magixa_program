@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   cn, formatCurrency, formatDate, getRiskColor, getStatusColor,
-  normalizeDomain, normalizePhone, slugify, timeAgo, truncate,
+  normalizeDomain, normalizePhone, slugify, stableStringify, timeAgo, truncate,
 } from './utils'
 
 describe('cn', () => {
@@ -11,6 +11,17 @@ describe('cn', () => {
 
   it('ignores falsy values', () => {
     expect(cn('text-sm', false, undefined, 'font-bold')).toBe('text-sm font-bold')
+  })
+})
+
+describe('stableStringify', () => {
+  it('sorts object keys recursively for deterministic hashes', () => {
+    expect(stableStringify({ z: 1, a: { y: 2, b: 3 } })).toBe('{"a":{"b":3,"y":2},"z":1}')
+    expect(stableStringify({ a: { b: 3, y: 2 }, z: 1 })).toBe('{"a":{"b":3,"y":2},"z":1}')
+  })
+
+  it('preserves array ordering and scalar values', () => {
+    expect(stableStringify({ items: [3, 'x', true, null] })).toBe('{"items":[3,"x",true,null]}')
   })
 })
 

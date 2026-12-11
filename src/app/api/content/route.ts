@@ -51,9 +51,10 @@ export async function POST(request: Request) {
   const parsed = createSchema.safeParse(body)
   if (!parsed.success) return NextResponse.json({ error: 'Validation failed', details: parsed.error.flatten() }, { status: 422 })
 
-  // Publishing requires approval — only draft/review/approved can be set here
-  if (['published','scheduled'].includes(parsed.data.status)) {
-    return NextResponse.json({ error: 'Publishing requires an approved action via the approvals center' }, { status: 403 })
+  // This endpoint only stores drafts and review items. The separate approval
+  // workflow is not yet connected to content status transitions.
+  if (!['draft', 'review'].includes(parsed.data.status)) {
+    return NextResponse.json({ error: 'Content approval and publishing are not available through this endpoint' }, { status: 403 })
   }
 
   const { data, error } = await supabase.from('content_items')
