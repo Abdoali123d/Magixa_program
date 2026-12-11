@@ -3,6 +3,11 @@
 -- reads required by the app's organization resolver and team directory.
 BEGIN;
 
+-- Agent transcripts must actually have RLS enabled for migration 010's
+-- own-run/admin visibility policy to take effect.
+ALTER TABLE public.agent_executions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.agent_messages ENABLE ROW LEVEL SECURITY;
+
 -- The application reads membership rows to resolve the single organization.
 -- Membership changes remain RPC/service-role only.
 ALTER TABLE public.organization_members ENABLE ROW LEVEL SECURITY;
