@@ -1,19 +1,29 @@
+import { handleSchedule } from '@vercel/schedules'
 import { NextResponse } from 'next/server'
 import { runHourlyAutomation } from '@/lib/automation/engine'
 
-// This route is attached to Vercel's schedule/v1beta private trigger in vercel.json.
-// The platform exposes no public URL for the function; only Vercel Schedules can invoke it.
 export const maxDuration = 240
 
-export async function POST() {
+export const POST = handleSchedule(async (metadata) => {
   try {
-    const summary = await runHourlyAutomation()
-    return NextResponse.json({ ok: true, summary }, { headers: { 'Cache-Control': 'no-store' } })
+    const summary = await runHourlyAutomation(metadata.executionId)
+
+    console.info('MAGIXA scheduled automation completed:', {
+      executionId: metadata.executionId,
+      scheduleName: metadata.name,
+      scheduledAt: metadata.scheduledAt.toISOString(),
+      ...summary,
+    })
+
+    if (summary.organizationsFailed > 0) {
+      throw new Error(`Automation partially failed for ${summary.organizationsFailed} organization(s)`)
+    }
   } catch (error) {
-    console.error('MAGIXA scheduled automation failed:', error)
-    return NextResponse.json(
-      { ok: false, error: 'تعذر إكمال تشغيل الأتمتة. راجع سجلات التشغيل وحاول مجددًا.' },
-      { status: 500, headers: { 'Cache-Control': 'no-store' } }
-    )
+    console.error('MAGIXA scheduled automation failed:', {
+      executionId: metadata.executionId,
+      scheduleName: metadata.name,
+      error,
+    })
+    throw error
   }
-}
+})
