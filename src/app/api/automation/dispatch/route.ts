@@ -14,7 +14,7 @@ export const POST = handleSchedule(async (metadata) => {
     return
   }
 
-  // Fail closed until migrations 002–016 have been safely adopted by the
+  // Fail closed until migrations 002–019 have been safely adopted by the
   // existing Supabase project and the owner explicitly enables automation.
   if (process.env.MAGIXA_AUTOMATION_ENABLED !== 'true') {
     console.info('MAGIXA automation is disabled by the production feature flag:', {
