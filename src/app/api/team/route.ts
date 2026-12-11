@@ -8,6 +8,8 @@ const inviteSchema = z.object({
   role: z.enum(['admin', 'member']).default('member'),
 })
 
+const MAX_TEAM_MEMBERS = 4
+
 export async function GET() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -30,7 +32,6 @@ export async function POST(request: Request) {
   const orgId = await resolveOrgId(supabase, user.id)
   if (!orgId) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
 
-  // Only owner/admin can invite.
   const { data: memberRow } = await supabase
     .from('organization_members')
     .select('role')
@@ -55,11 +56,54 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Validation failed', details: parsed.error.flatten() }, { status: 422 })
   }
 
+  const invitedEmail = parsed.data.email.trim().toLowerCase()
+  const now = new Date().toISOString()
+
+  const [memberCountResult, pendingCountResult, duplicateResult] = await Promise.all([
+    supabase
+      .from('organization_members')
+      .select('id', { count: 'exact', head: true })
+      .eq('organization_id', orgId),
+    supabase
+      .from('invitations')
+      .select('id', { count: 'exact', head: true })
+      .eq('organization_id', orgId)
+      .is('accepted_at', null)
+      .gt('expires_at', now),
+    supabase
+      .from('invitations')
+      .select('id')
+      .eq('organization_id', orgId)
+      .eq('email', invitedEmail)
+      .is('accepted_at', null)
+      .gt('expires_at', now)
+      .limit(1)
+      .maybeSingle(),
+  ])
+
+  if (memberCountResult.error || pendingCountResult.error || duplicateResult.error) {
+    console.error('Team invitation preflight failed:', {
+      memberCount: memberCountResult.error?.code,
+      pendingCount: pendingCountResult.error?.code,
+      duplicate: duplicateResult.error?.code,
+    })
+    return NextResponse.json({ error: 'تعذر التحقق من سعة الفريق والدعوات الحالية.' }, { status: 500 })
+  }
+
+  if (duplicateResult.data) {
+    return NextResponse.json({ error: 'هناك دعوة سارية بالفعل لهذا البريد الإلكتروني.' }, { status: 409 })
+  }
+
+  const activeSeats = (memberCountResult.count ?? 0) + (pendingCountResult.count ?? 0)
+  if (activeSeats >= MAX_TEAM_MEMBERS) {
+    return NextResponse.json({ error: 'وصل الفريق إلى الحد الحالي البالغ 4 أعضاء، بما في ذلك الدعوات المعلقة.' }, { status: 409 })
+  }
+
   const { data: inv, error } = await supabase
     .from('invitations')
     .insert({
       organization_id: orgId,
-      email: parsed.data.email.trim().toLowerCase(),
+      email: invitedEmail,
       role: parsed.data.role,
       invited_by: user.id,
     })
@@ -72,7 +116,7 @@ export async function POST(request: Request) {
   }
 
   await writeAuditLog(supabase, orgId, user.id, 'invite', 'member', undefined, {
-    email: parsed.data.email.trim().toLowerCase(),
+    email: invitedEmail,
     role: parsed.data.role,
   })
 
