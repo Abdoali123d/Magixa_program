@@ -28,7 +28,7 @@ interface ApprovalRequest {
   initiated_by: string
   expires_at?: string
   created_at: string
-  action_execution?: ActionExecution[] | null
+  action_execution?: ActionExecution[] | ActionExecution | null
 }
 
 const RISK_COLORS: Record<RiskLevel, string> = {
@@ -219,7 +219,9 @@ export function ApprovalsCenter() {
                   <p className="text-xs text-slate-400 mt-1 leading-relaxed">{item.reason}</p>
 
                   {item.status === 'approved' && item.action_type === 'create_task' && (() => {
-                    const execution = item.action_execution?.[0]
+                    const execution = Array.isArray(item.action_execution)
+                      ? item.action_execution[0]
+                      : item.action_execution
                     return (
                       <div className={cn(
                         'mt-3 rounded-lg border px-3 py-2 text-xs',
