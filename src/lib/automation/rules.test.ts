@@ -27,7 +27,12 @@ describe('lead follow-up automation rules', () => {
   it('does not select blocked, deleted, or recently contacted leads', () => {
     expect(isLeadFollowUpCandidate(lead({ is_blocked: true }), cutoff)).toBe(false)
     expect(isLeadFollowUpCandidate(lead({ deleted_at: '2026-12-08T00:00:00.000Z' }), cutoff)).toBe(false)
-    expect(isLeadFollowUpCandidate(lead({ last_contacted_at: '2026-12-09T12:00:00.000Z' }), cutoff)).toBe(false)
+    expect(isLeadFollowUpCandidate(lead({ last_contacted_at: '2026-12-10T10:01:00.000Z' }), cutoff)).toBe(false)
+  })
+
+  it('treats the cutoff instant as eligible and anything after it as recent', () => {
+    expect(isLeadFollowUpCandidate(lead({ last_contacted_at: cutoff.toISOString() }), cutoff)).toBe(true)
+    expect(isLeadFollowUpCandidate(lead({ last_contacted_at: '2026-12-10T10:00:00.001Z' }), cutoff)).toBe(false)
   })
 
   it('does not select leads with missing or invalid contact dates', () => {
