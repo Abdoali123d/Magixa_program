@@ -55,9 +55,15 @@ CREATE TABLE IF NOT EXISTS public.automation_task_effects (
   approval_request_id UUID PRIMARY KEY
     REFERENCES public.approval_requests(id) ON DELETE CASCADE,
   organization_id UUID NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
-  task_id UUID NOT NULL UNIQUE REFERENCES public.tasks(id) ON DELETE CASCADE,
+  task_id UUID NOT NULL UNIQUE REFERENCES public.tasks(id) ON DELETE RESTRICT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- One approval can be generated for each deduplicated lead-follow-up event,
+-- even if a worker crashes after inserting the approval but before linking the event.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_approval_requests_automation_event
+  ON public.approval_requests (organization_id, (parameters ->> 'event_key'))
+  WHERE action_type = 'create_task' AND (parameters ? 'event_key');
 
 CREATE INDEX IF NOT EXISTS idx_automation_runs_org_started
   ON public.automation_runs (organization_id, started_at DESC);
