@@ -1,0 +1,77 @@
+# Existing MAGIXA Supabase project — safe migration adoption
+
+**Status: read-only inspection complete; no database write has been performed.**
+
+This runbook exists because the hosted MAGIXA Supabase project already contains application tables and real records, while its Supabase migration-history API currently returns an empty migration list. Do not treat an empty history as an empty database.
+
+## Read-only baseline snapshot (2026-12-11)
+
+The hosted `public` schema was inspected with table/column metadata only.
+
+- 23 of 23 tables created by `001_initial_schema.sql` are present.
+- The column-name comparison found no missing or extra column names across those 23 tables.
+- The current RLS state differs from the fully hardened state: these five tables have RLS disabled:
+  - `public.invitations`
+  - `public.agent_messages`
+  - `public.sales_opportunities`
+  - `public.communication_records`
+  - `public.system_settings`
+- The remote migration-history list is empty.
+- The database contains existing organization, profile, membership, agent, and knowledge-document records.
+
+This is strong evidence that the initial schema was installed manually (or outside the Supabase migration tracker), but matching table and column names alone does **not** prove identical data types, defaults, constraints, indexes, functions, triggers, policies, or grants. The initial schema must be compared completely before the baseline is recorded as applied.
+
+## Required adoption procedure
+
+1. **Back up the existing project first.** Use the Supabase dashboard backup/export facility or a verified `pg_dump` backup. Confirm that the backup can be read/restored. Never run a reset on this project.
+2. Link the repository checkout to the existing project and inspect both sides:
+   ```bash
+   supabase link --project-ref hvtbzxfwgecjqpsokvwg
+   supabase migration list --remote
+   supabase db diff --help
+   ```
+3. Compare the complete hosted schema with `001_initial_schema.sql`: tables, column types, enum types and values, nullability, defaults, primary/foreign/unique/check constraints, indexes, functions, triggers, RLS flags, policies, grants, and extensions. Resolve any difference before proceeding. Do not infer that the schema is identical from the column-name check alone.
+4. **Only when the comparison proves that migration 001 is already fully present**, record that baseline in Supabase's migration history without executing its SQL again:
+   ```bash
+   supabase migration repair 001 --status applied --remote
+   ```
+   This command changes the migration-history table only; it does not apply or repair schema SQL. If the checked-in migration version `001` is not accepted by the installed CLI, stop and normalize the repository migration version names before continuing. Do not substitute a guessed version.
+5. Preview the remaining migrations:
+   ```bash
+   supabase db push --dry-run --remote
+   ```
+   The preview must list only the unrecorded migrations 002–011, in order. If it proposes 001, unexpected migrations, a reset, or destructive DDL, stop and reconcile the baseline.
+6. Review the dry-run output and the SQL, then take a fresh backup. Applying migrations 002–011 to this existing project is a **production database change** and requires explicit release approval. After approval, only one operator should execute:
+   ```bash
+   supabase db push --remote
+   supabase migration list --remote
+   ```
+7. Run the verification matrix in `docs/SECURITY_TEST_PLAN.md` with separate authenticated owner, admin, and member sessions. Structural checks alone are not runtime authorization tests.
+
+## Migration responsibilities
+
+| Migration | Purpose |
+|---|---|
+| 001 | Existing baseline schema — do not execute again when already present |
+| 002 | RLS policies, approval RPC and security-health inventory |
+| 003 | Same-organization relationship triggers and notification column grants |
+| 004 | Explicit application-table RLS policies |
+| 005 | Restrict approval writes to the atomic decision RPC |
+| 006 | Hide agent prompts/tool definitions from ordinary members |
+| 007 | Marketing campaign table and permissions |
+| 008 | Atomic per-member AI request quotas |
+| 009 | Provision the 15 specialist agents for each organization |
+| 010 | Private agent history, server-only writes, and helper-function grants |
+| 011 | Hourly automation records and idempotent approved internal task execution |
+
+## Explicit stop conditions
+
+- No direct execution of the advisory's five `ENABLE ROW LEVEL SECURITY` statements without the matching policies and grants.
+- No manual pasting of migrations into the hosted SQL editor without tracking and verification.
+- No `supabase db reset`, destructive recreation of tables, or replacement of existing organization/user data.
+- Do not run migration 011 until migrations 002–010 have been reviewed and verified; it depends on their roles, helper functions, triggers, task schema, and approval tables.
+- Keep scheduled automation inactive in Production until migration 011 is applied and its tests pass. The Vercel deployment alone does not create the database tables it depends on.
+
+## Tooling note
+
+`scripts/apply-migration.mjs` intentionally exits with a message explaining that generic SQL execution is disabled. Keep this fail-closed behavior; do not add a shortcut that silently executes SQL against the configured production project.
