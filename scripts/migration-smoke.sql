@@ -426,11 +426,12 @@ SELECT invitation_id AS smoke_capacity_invite_1,
        invitation_token AS smoke_capacity_token_1
 FROM public.create_team_invitation('seat-2@example.test', 'member')
 \gset
+SET search_path TO public, extensions;
 SELECT 1 / CASE WHEN EXISTS (
   SELECT 1 FROM public.invitations
   WHERE email = 'seat-2@example.test'
     AND token = pg_catalog.encode(
-      extensions.digest(pg_catalog.convert_to(:'smoke_capacity_token_1', 'UTF8'), 'sha256'),
+      digest(pg_catalog.convert_to(:'smoke_capacity_token_1', 'UTF8'), 'sha256'),
       'hex'
     )
     AND token <> :'smoke_capacity_token_1'
