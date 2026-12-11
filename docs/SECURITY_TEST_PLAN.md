@@ -281,6 +281,12 @@ Do not mark this migration production-ready until:
 
 This is a test plan, not evidence that the migration has been executed or runtime behavior has passed.
 
+## Automated migration smoke test (GitHub Actions)
+
+Every CI run now provisions a disposable PostgreSQL 17 service, creates a minimal Supabase-compatible `auth` schema and roles, and applies all 11 timestamped migrations in order using `scripts/test-migrations.sh`. The smoke suite in `scripts/migration-smoke.sql` verifies the 29-table RLS inventory, organization isolation, owner/member access boundaries, agent-history privacy, service-role-only action RPC grants, approval decision flow, idempotent task creation, retry attempt counts, and automation event leases.
+
+This CI database is an isolated ephemeral container. Passing it validates SQL installation and the covered database behaviors on vanilla PostgreSQL 17; it does not prove the hosted Supabase project's exact configuration, data-dependent edge cases, provider credentials, or runtime behavior on the live project. The full owner/admin/member and multi-tenant test plan still needs to be run against a disposable Supabase project before applying migrations to Production.
+
 ## Scheduled company automation and approved task execution (migration 011)
 
 The scheduled entrypoint is a Vercel Schedules private function configured for every hour in `Africa/Cairo`. It must run only when `VERCEL_ENV=production`; Preview and local schedule invocations must return without database mutations. The current automation rule is intentionally narrow: detect non-blocked, non-deleted leads with an eligible active follow-up status and a last-contact timestamp at least 72 hours old, then create one internal `create_task` approval proposal. No message, external call, publication, financial transaction, or delete action is permitted.
