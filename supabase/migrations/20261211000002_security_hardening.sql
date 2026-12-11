@@ -29,7 +29,18 @@ AS $$
   WHERE om.user_id = auth.uid()
     AND om.organization_id = org_id
   LIMIT 1;
-$$;
+$;
+
+-- The organization helpers must remain callable by authenticated sessions
+-- because RLS policies use them, but they must never be exposed to anon/PUBLIC.
+-- Their SECURITY DEFINER bodies derive identity exclusively from auth.uid().
+REVOKE ALL ON FUNCTION public.get_user_org_id() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_user_org_id() TO authenticated;
+REVOKE ALL ON FUNCTION public.get_user_role(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_user_role(UUID) TO authenticated;
+
+-- Trigger helper is not a client RPC; pin its path to prevent object shadowing.
+ALTER FUNCTION public.update_updated_at() SET search_path = pg_catalog, public;
 
 -- Ensure RLS is active on every application table.
 ALTER TABLE public.organizations ENABLE ROW LEVEL SECURITY;
