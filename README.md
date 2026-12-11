@@ -45,17 +45,17 @@ npm run dev
 
 يجب تطبيق الملفات بالترتيب التالي على مشروع Supabase تجريبي أولًا:
 
-1. `supabase/migrations/001_initial_schema.sql` — الجداول الأساسية.
-2. `supabase/migrations/002_security_hardening.sql` — سياسات RLS ودوال الأمان.
-3. `supabase/migrations/003_tenant_integrity_and_notification_grants.sql` — منع العلاقات والإسنادات بين المؤسسات، وتقييد تحديث الإشعارات إلى `is_read`.
-4. `supabase/migrations/004_application_table_policies.sql` — سياسات CRM والمشروعات والمهام والمحتوى والمالية.
-5. `supabase/migrations/005_lock_approval_writes_to_rpc.sql` — حصر قرارات الموافقة في RPC ذري.
-6. `supabase/migrations/006_restrict_agent_prompt_visibility.sql` — منع الأعضاء العاديين من قراءة تعليمات الوكلاء وأدواتهم.
-7. `supabase/migrations/007_marketing_campaigns.sql` — جدول الحملات وسياسات العزل وصلاحيات الأعمدة.
-8. `supabase/migrations/008_ai_usage_quotas.sql` — حصص استخدام AI ذرّية لكل عضو ومؤسسة (30 طلبًا لكل نافذة ثابتة مدتها 10 دقائق).
-9. `supabase/migrations/009_seed_specialist_agents.sql` — تجهيز 15 وكيلًا متخصصًا لكل مؤسسة دون استبدال إعدادات الوكلاء الموجودة.
-10. `supabase/migrations/010_agent_history_privacy_and_helper_grants.sql` — عزل سجل تشغيل ومحادثات الوكلاء عن بقية الأعضاء، ومنع الكتابة المباشرة من المتصفح، وتقوية صلاحيات دوال الأمان.
-11. `supabase/migrations/011_automation_engine_and_approved_task_execution.sql` — سجل الأتمتة والأحداث، ومقترحات متابعة العملاء، وتنفيذ إنشاء المهام بعد موافقة بشرية مع منع التكرار.
+1. `supabase/migrations/20261208215956_initial_schema.sql` — الجداول الأساسية.
+2. `supabase/migrations/20261211000002_security_hardening.sql` — سياسات RLS ودوال الأمان.
+3. `supabase/migrations/20261211000003_tenant_integrity_and_notification_grants.sql` — منع العلاقات والإسنادات بين المؤسسات، وتقييد تحديث الإشعارات إلى `is_read`.
+4. `supabase/migrations/20261211000004_application_table_policies.sql` — سياسات CRM والمشروعات والمهام والمحتوى والمالية.
+5. `supabase/migrations/20261211000005_lock_approval_writes_to_rpc.sql` — حصر قرارات الموافقة في RPC ذري.
+6. `supabase/migrations/20261211000006_restrict_agent_prompt_visibility.sql` — منع الأعضاء العاديين من قراءة تعليمات الوكلاء وأدواتهم.
+7. `supabase/migrations/20261211000007_marketing_campaigns.sql` — جدول الحملات وسياسات العزل وصلاحيات الأعمدة.
+8. `supabase/migrations/20261211000008_ai_usage_quotas.sql` — حصص استخدام AI ذرّية لكل عضو ومؤسسة (30 طلبًا لكل نافذة ثابتة مدتها 10 دقائق).
+9. `supabase/migrations/20261211000009_seed_specialist_agents.sql` — تجهيز 15 وكيلًا متخصصًا لكل مؤسسة دون استبدال إعدادات الوكلاء الموجودة.
+10. `supabase/migrations/20261211000010_agent_history_privacy_and_helper_grants.sql` — عزل سجل تشغيل ومحادثات الوكلاء عن بقية الأعضاء، ومنع الكتابة المباشرة من المتصفح، وتقوية صلاحيات دوال الأمان.
+11. `supabase/migrations/20261211000011_automation_engine_and_approved_task_execution.sql` — سجل الأتمتة والأحداث، ومقترحات متابعة العملاء، وتنفيذ إنشاء المهام بعد موافقة بشرية مع منع التكرار.
 
 وجود ملف migration في المستودع لا يعني أنه طُبّق على قاعدة البيانات. لا تطبّق التغييرات على الإنتاج قبل النسخ الاحتياطي واجتياز `docs/SECURITY_TEST_PLAN.md` على قاعدة اختبار منفصلة.
 
