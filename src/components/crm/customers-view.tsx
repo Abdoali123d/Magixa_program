@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { Plus, Building2, Search, Globe, AlertCircle, X } from 'lucide-react'
+import { Plus, Building2, Search, Globe, AlertCircle, X, Edit2, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { formatDate } from '@/lib/utils'
 
@@ -21,6 +21,9 @@ export function CustomersView() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [showModal, setShowModal] = useState(false)
+  const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null)
+  const [deletingCustomer, setDeletingCustomer] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -34,6 +37,24 @@ export function CustomersView() {
 
   useEffect(() => { load() }, [load])
 
+  async function archiveCustomer(customer: Customer) {
+    if (!confirm(`هل تريد أرشفة العميل ${customer.company_name}؟`)) return
+    setDeletingCustomer(customer.id)
+    setError(null)
+    try {
+      const response = await fetch(`/api/crm/customers/${customer.id}`, { method: 'DELETE' })
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}))
+        throw new Error(payload.error ?? 'تعذر أرشفة العميل')
+      }
+      await load()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'تعذر أرشفة العميل')
+    } finally {
+      setDeletingCustomer(null)
+    }
+  }
+
   const filtered = customers.filter(c =>
     !search || c.company_name.toLowerCase().includes(search.toLowerCase()) ||
     c.industry?.toLowerCase().includes(search.toLowerCase())
@@ -43,10 +64,14 @@ export function CustomersView() {
     <div className="flex flex-col gap-5">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-slate-500">{customers.length} عميل فعلي</p>
-        <Button size="sm" onClick={() => setShowModal(true)}>
+        <Button size="sm" onClick={() => { setEditingCustomer(null); setShowModal(true) }}>
           <Plus className="h-4 w-4" /> إضافة عميل
         </Button>
       </div>
+
+      {error && (
+        <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</div>
+      )}
 
       <div className="relative max-w-sm">
         <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
@@ -80,6 +105,7 @@ export function CustomersView() {
                 <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 hidden md:table-cell">الصناعة</th>
                 <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 hidden lg:table-cell">الموقع</th>
                 <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 hidden md:table-cell">تاريخ الإضافة</th>
+                <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500">إجراءات</th>
               </tr>
             </thead>
             <tbody>
@@ -108,6 +134,27 @@ export function CustomersView() {
                     ) : <span className="text-slate-600 text-xs">—</span>}
                   </td>
                   <td className="px-4 py-3 hidden md:table-cell text-xs text-slate-600">{formatDate(c.created_at)}</td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        aria-label={`تعديل ${c.company_name}`}
+                        onClick={() => { setEditingCustomer(c); setShowModal(true) }}
+                        className="rounded-md p-1.5 text-slate-500 hover:bg-slate-800 hover:text-cyan-300"
+                      >
+                        <Edit2 className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`أرشفة ${c.company_name}`}
+                        onClick={() => void archiveCustomer(c)}
+                        disabled={deletingCustomer === c.id}
+                        className="rounded-md p-1.5 text-slate-500 hover:bg-red-500/10 hover:text-red-300 disabled:opacity-40"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -116,14 +163,29 @@ export function CustomersView() {
       )}
 
       {showModal && (
-        <AddCustomerModal onClose={() => setShowModal(false)} onSaved={() => { setShowModal(false); load() }} />
+        <AddCustomerModal
+          initialData={editingCustomer ?? undefined}
+          onClose={() => { setShowModal(false); setEditingCustomer(null) }}
+          onSaved={() => { setShowModal(false); setEditingCustomer(null); load() }}
+        />
       )}
     </div>
   )
 }
 
-function AddCustomerModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const [form, setForm] = useState({ company_name: '', industry: '', website: '', address: '', notes: '' })
+function AddCustomerModal({ onClose, onSaved, initialData }: {
+  onClose: () => void
+  onSaved: () => void
+  initialData?: Customer
+}) {
+  const isEdit = Boolean(initialData?.id)
+  const [form, setForm] = useState({
+    company_name: initialData?.company_name ?? '',
+    industry: initialData?.industry ?? '',
+    website: initialData?.website ?? '',
+    address: initialData?.address ?? '',
+    notes: initialData?.notes ?? '',
+  })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -132,8 +194,8 @@ function AddCustomerModal({ onClose, onSaved }: { onClose: () => void; onSaved: 
     if (!form.company_name.trim()) { setError('اسم الشركة مطلوب'); return }
     setLoading(true); setError(null)
     try {
-      const res = await fetch('/api/crm/customers', {
-        method: 'POST',
+      const res = await fetch(isEdit ? `/api/crm/customers/${initialData?.id}` : '/api/crm/customers', {
+        method: isEdit ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       })
@@ -148,7 +210,7 @@ function AddCustomerModal({ onClose, onSaved }: { onClose: () => void; onSaved: 
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
       <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl animate-fade-in">
         <div className="flex items-center justify-between p-5 border-b border-slate-800">
-          <h2 className="text-base font-semibold text-slate-100">إضافة عميل فعلي</h2>
+          <h2 className="text-base font-semibold text-slate-100">{isEdit ? 'تعديل بيانات العميل' : 'إضافة عميل فعلي'}</h2>
           <button onClick={onClose} className="text-slate-500 hover:text-slate-200"><X className="h-5 w-5" /></button>
         </div>
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
@@ -185,7 +247,7 @@ function AddCustomerModal({ onClose, onSaved }: { onClose: () => void; onSaved: 
               placeholder="معلومات إضافية..." />
           </div>
           <div className="flex gap-3">
-            <Button type="submit" loading={loading} className="flex-1">حفظ</Button>
+            <Button type="submit" loading={loading} className="flex-1">{isEdit ? 'حفظ التعديلات' : 'حفظ'}</Button>
             <Button type="button" variant="secondary" onClick={onClose}>إلغاء</Button>
           </div>
         </form>
