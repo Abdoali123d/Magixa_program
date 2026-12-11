@@ -5,6 +5,7 @@
  * 1. Creates the first admin user via Supabase Auth
  * 2. Creates the MAGIXA organization
  * 3. Links the user as organization owner
+ * 4. Verifies the complete database migration set is already installed
  *
  * Usage:
  *   node scripts/setup.mjs
@@ -113,7 +114,38 @@ if (schemaCheck) {
   console.error(`Error: ${schemaCheck.message}`)
   process.exit(1)
 }
-console.log('✅ Database schema detected')
+console.log('✅ Database baseline detected')
+console.log('')
+
+// Refuse to create an account or organization against a partially migrated database.
+const REQUIRED_TABLES = [
+  'marketing_campaigns',
+  'ai_usage_limits',
+  'automation_runs',
+  'automation_events',
+  'approval_action_executions',
+  'automation_task_effects',
+]
+
+const migrationChecks = await Promise.all(
+  REQUIRED_TABLES.map(async table => {
+    const { error } = await adminClient.from(table).select('*', { head: true, count: 'exact' }).limit(1)
+    return { table, error }
+  })
+)
+const missingMigrations = migrationChecks
+  .filter(check => check.error)
+  .map(check => check.table)
+
+if (missingMigrations.length > 0) {
+  console.error('❌ Database migrations are incomplete.')
+  console.error('Missing or inaccessible tables:', missingMigrations.join(', '))
+  console.error('Complete the timestamped migrations 001–011 before creating the first user or organization.')
+  console.error('For an existing project with an empty migration history, follow docs/EXISTING_SUPABASE_ADOPTION.md.')
+  process.exit(1)
+}
+
+console.log('✅ Database migrations 001–011 detected')
 console.log('')
 
 // Check if org already exists
@@ -296,7 +328,7 @@ console.log(`Org:      ${org.name}`)
 console.log(`Org ID:   ${org.id}`)
 console.log('')
 console.log('Next steps:')
-console.log('1. Add OPENAI_API_KEY to .env.local to enable AI agents')
+console.log('1. Add GROQ_API_KEY or OPENAI_API_KEY to .env.local to enable AI agents')
 console.log('2. Run: npm run dev')
 console.log('3. Open: http://localhost:3000')
 console.log('4. Login with the credentials above')
