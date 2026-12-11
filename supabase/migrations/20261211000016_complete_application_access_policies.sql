@@ -90,6 +90,46 @@ CREATE POLICY members_manage_org_communications
   USING (organization_id = public.get_user_org_id())
   WITH CHECK (organization_id = public.get_user_org_id());
 
+-- Approval payloads may contain sensitive action parameters. Members see
+-- only requests they initiated; owners/admins retain organization oversight.
+DROP POLICY IF EXISTS members_see_approvals ON public.approval_requests;
+DROP POLICY IF EXISTS members_read_own_or_admin_approvals ON public.approval_requests;
+CREATE POLICY members_read_own_or_admin_approvals
+  ON public.approval_requests FOR SELECT
+  USING (
+    organization_id = public.get_user_org_id()
+    AND (
+      initiated_by = auth.uid()
+      OR public.get_user_role(organization_id) IN ('owner', 'admin')
+    )
+  );
+DROP POLICY IF EXISTS members_create_own_approvals ON public.approval_requests;
+CREATE POLICY members_create_own_approvals
+  ON public.approval_requests FOR INSERT
+  WITH CHECK (
+    organization_id = public.get_user_org_id()
+    AND initiated_by = auth.uid()
+  );
+
+-- Audit records are oversight data: only owners/admins can read them, while
+-- authenticated users may append records only under their own actor identity.
+DROP POLICY IF EXISTS members_read_audit ON public.audit_logs;
+DROP POLICY IF EXISTS admins_read_org_audit ON public.audit_logs;
+CREATE POLICY admins_read_org_audit
+  ON public.audit_logs FOR SELECT
+  USING (
+    organization_id = public.get_user_org_id()
+    AND public.get_user_role(organization_id) IN ('owner', 'admin')
+  );
+DROP POLICY IF EXISTS system_insert_audit ON public.audit_logs;
+DROP POLICY IF EXISTS members_insert_own_audit ON public.audit_logs;
+CREATE POLICY members_insert_own_audit
+  ON public.audit_logs FOR INSERT
+  WITH CHECK (
+    organization_id = public.get_user_org_id()
+    AND actor_id = auth.uid()
+  );
+
 -- Approval transitions are RPC-only; clients may create a request but may not
 -- delete it or mutate its status outside the atomic decision function.
 REVOKE UPDATE, DELETE ON public.approval_requests FROM PUBLIC, anon, authenticated;
