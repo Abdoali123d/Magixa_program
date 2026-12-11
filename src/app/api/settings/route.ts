@@ -19,7 +19,10 @@ export async function GET() {
   const orgId = await resolveOrgId(supabase, user.id)
   if (!orgId) return NextResponse.json({ error: 'No organization' }, { status: 404 })
 
-  const { data } = await supabase.from('organizations').select('*').eq('id', orgId).single()
+  const { data } = await supabase.from('organizations')
+    .select('id, name, logo_url, website, industry, timezone, default_lang, created_at, updated_at')
+    .eq('id', orgId)
+    .single()
   return NextResponse.json({ organization: data })
 }
 
@@ -42,7 +45,11 @@ export async function PATCH(request: Request) {
   const parsed = updateSchema.safeParse(body)
   if (!parsed.success) return NextResponse.json({ error: 'Validation failed', details: parsed.error.flatten() }, { status: 422 })
 
-  const { data, error } = await supabase.from('organizations').update(parsed.data).eq('id', orgId).select().single()
+  const { data, error } = await supabase.from('organizations')
+    .update(parsed.data)
+    .eq('id', orgId)
+    .select('id, name, logo_url, website, industry, timezone, default_lang, created_at, updated_at')
+    .single()
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
   await writeAuditLog(supabase, orgId, user.id, 'update', 'organization', orgId, parsed.data as Record<string, unknown>)
