@@ -620,6 +620,134 @@ SELECT 1 / CASE WHEN
   (SELECT status FROM public.approval_action_executions WHERE approval_request_id = :'smoke_approval_id'::uuid) = 'completed'
 THEN 1 ELSE 0 END AS exactly_once_approved_task_execution;
 
+-- The application proposal path must work as a normal authenticated member:
+-- the member can create only their own pending request, cannot decide it,
+-- and the owner-approved service action creates exactly one task.
+SELECT pg_catalog.gen_random_uuid() AS smoke_member_proposal_id \gset
+WITH payload AS (
+  SELECT pg_catalog.jsonb_build_object(
+    'action', 'create_task',
+    'source', 'ai_agent',
+    'payload', pg_catalog.jsonb_build_object(
+      'title', 'Member-proposed approval task',
+      'description', 'Created through the authenticated member proposal path.',
+      'priority', 'medium',
+      'due_date', '2026-12-15',
+      'assigned_to', '00000000-0000-4000-8000-000000000002',
+      'project_id', NULL
+    )
+  ) AS value
+)
+SELECT pg_catalog.set_config(
+  'test.member_proposal_id', :'smoke_member_proposal_id', false);
+SELECT pg_catalog.set_config(
+  'test.member_proposal_parameters_hash',
+  pg_catalog.encode(public.digest(payload.value::text, 'sha256'), 'hex'),
+  false
+)
+FROM payload;
+
+SELECT pg_catalog.set_config(
+  'request.jwt.claim.sub',
+  '00000000-0000-4000-8000-000000000002',
+  false
+);
+SET ROLE authenticated;
+INSERT INTO public.approval_requests (
+  id, organization_id, agent_id, initiated_by, action_type, action_description,
+  parameters, parameters_hash, risk_level, reason, expected_outcome, status, expires_at
+)
+VALUES (
+  :'smoke_member_proposal_id'::uuid,
+  '10000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000001',
+  '00000000-0000-4000-8000-000000000002',
+  'create_task',
+  'AI proposal: Member-proposed approval task',
+  pg_catalog.jsonb_build_object(
+    'action', 'create_task',
+    'source', 'ai_agent',
+    'payload', pg_catalog.jsonb_build_object(
+      'title', 'Member-proposed approval task',
+      'description', 'Created through the authenticated member proposal path.',
+      'priority', 'medium',
+      'due_date', '2026-12-15',
+      'assigned_to', '00000000-0000-4000-8000-000000000002',
+      'project_id', NULL
+    )
+  ),
+  pg_catalog.current_setting('test.member_proposal_parameters_hash'),
+  'low',
+  'The member explicitly requested an internal task proposal.',
+  'Create one internal task only after owner approval.',
+  'pending',
+  pg_catalog.now() + INTERVAL '1 day'
+);
+
+DO $block$
+BEGIN
+  BEGIN
+    PERFORM * FROM public.decide_approval_request(
+      pg_catalog.current_setting('test.member_proposal_id')::uuid,
+      'approved',
+      'member must not approve their own request',
+      pg_catalog.current_setting('test.member_proposal_parameters_hash')
+    );
+  EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+      IF SQLERRM = 'forbidden' THEN RETURN; END IF;
+      RAISE;
+  END;
+  RAISE EXCEPTION 'ordinary_member_approved_their_own_task_request';
+END
+$block$;
+RESET ROLE;
+
+SELECT pg_catalog.set_config(
+  'request.jwt.claim.sub',
+  '00000000-0000-4000-8000-000000000001',
+  false
+);
+SET ROLE authenticated;
+SELECT decision_id
+FROM public.decide_approval_request(
+  :'smoke_member_proposal_id'::uuid,
+  'approved',
+  'Owner approved the member-proposed task.',
+  pg_catalog.current_setting('test.member_proposal_parameters_hash')
+);
+RESET ROLE;
+
+SET ROLE service_role;
+SELECT status
+FROM public.execute_approved_create_task(
+  :'smoke_member_proposal_id'::uuid,
+  pg_catalog.current_setting('test.member_proposal_parameters_hash'),
+  '00000000-0000-4000-8000-000000000001'
+);
+SELECT status
+FROM public.execute_approved_create_task(
+  :'smoke_member_proposal_id'::uuid,
+  pg_catalog.current_setting('test.member_proposal_parameters_hash'),
+  '00000000-0000-4000-8000-000000000001'
+);
+RESET ROLE;
+
+SELECT 1 / CASE WHEN
+  (SELECT count(*) FROM public.tasks
+   WHERE organization_id = '10000000-0000-4000-8000-000000000001'
+     AND title = 'Member-proposed approval task') = 1
+  AND
+  (SELECT count(*) FROM public.automation_task_effects
+   WHERE approval_request_id = :'smoke_member_proposal_id'::uuid) = 1
+  AND
+  (SELECT attempts FROM public.approval_action_executions
+   WHERE approval_request_id = :'smoke_member_proposal_id'::uuid) = 2
+  AND
+  (SELECT status FROM public.approval_requests
+   WHERE id = :'smoke_member_proposal_id'::uuid) = 'approved'
+THEN 1 ELSE 0 END AS member_to_owner_task_approval_flow;
+
 -- A lease may be claimed once; a concurrent/repeated claim must be rejected.
 INSERT INTO public.automation_events (organization_id, event_key, event_type)
 VALUES ('10000000-0000-4000-8000-000000000001', 'smoke-lease-event', 'smoke_test')
