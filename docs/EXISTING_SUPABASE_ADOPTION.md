@@ -22,6 +22,15 @@ The hosted `public` schema was inspected with table/column metadata only.
 - The current `get_user_org_id`, `get_user_role`, and `update_updated_at` functions have no fixed `search_path` in their live catalog configuration. Migration 002 is intended to harden the organization helpers; the timestamp trigger function also needs fixed-path verification before release.
 - The database contains existing organization, profile, membership, agent, and knowledge-document records.
 
+## Vercel environment inventory (2026-12-11)
+
+A names-only Vercel environment inventory was checked without decrypting secrets:
+
+- Supabase URL/key and database connection variables are configured for **Production**, not Preview or Development.
+- `GROQ_API_KEY` is configured for Production, Preview, and Development.
+- `MAGIXA_AUTOMATION_ENABLED` is not present in the project environment inventory. The automation dispatch route therefore remains fail-closed because it requires the exact value `true`.
+- Do not copy Production database/service credentials into Preview by default. Create a dedicated non-production Supabase project or obtain a separately scoped key set before authenticated Preview testing. Never expose a service-role/secret key through a `NEXT_PUBLIC_` variable.
+
 This is strong evidence that the initial schema was installed manually (or outside the Supabase migration tracker), but matching table and column names alone does **not** prove identical data types, defaults, constraints, indexes, functions, triggers, policies, or grants. The initial schema must be compared completely before the baseline is recorded as applied.
 
 ## Required adoption procedure
@@ -46,7 +55,7 @@ This is strong evidence that the initial schema was installed manually (or outsi
    supabase db push --dry-run --remote
    ```
    The preview must list only the timestamped migrations `20261211000002` through `20261211000014`, in order. If it proposes 001, unexpected migrations, a reset, or destructive DDL, stop and reconcile the baseline.
-6. Review the dry-run output and the SQL, then take a fresh backup. Applying migrations 002–013 to this existing project is a **production database change** and requires explicit release approval. After approval, only one operator should execute:
+6. Review the dry-run output and the SQL, then take a fresh backup. Applying migrations 002–014 to this existing project is a **production database change** and requires explicit release approval. After approval, only one operator should execute:
    ```bash
    supabase db push --remote
    supabase migration list --remote
