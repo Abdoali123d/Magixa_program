@@ -29,7 +29,7 @@ AS $$
   WHERE om.user_id = auth.uid()
     AND om.organization_id = org_id
   LIMIT 1;
-$;
+$$;
 
 -- The organization helpers must remain callable by authenticated sessions
 -- because RLS policies use them, but they must never be exposed to anon/PUBLIC.
