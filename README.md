@@ -31,13 +31,17 @@ npm run dev
 | Knowledge Base | عرض وإضافة وتعديل وحذف مستندات؛ المستندات السرية محمية | لا يوجد تكامل RAG أو استرجاع معرفي داخل الوكيل حتى الآن |
 | Approvals | عرض وإنشاء طلبات، والقرار عبر RPC ذري | يتطلب migrations 002 و005 واختبار صلاحيات/تزامن فعلي |
 | Team | عرض الأعضاء وإدارة الحد الحالي للفريق (4 مقاعد)، وإنشاء رابط دعوة فريد مقيد ببريد المدعو وقابل للنسخ والمشاركة يدويًا | لا يوجد إرسال بريد تلقائي؛ قبول الدعوة يحتاج نشر Migration 012 واختبارها |
-| AI Command Center | يوجّه الطلب إلى وكيل متخصص من سجل المؤسسة، ويقرأ عينات بيانات مصرحًا بها، ويسجل التنفيذ والنتيجة | تشغيل طلب-بطلب وتحليل/قراءة فقط؛ لا توجد أدوات كتابة أو بحث ويب أو إرسال أو نشر خارجية |
+| AI Command Center | يوجّه الطلب إلى وكيل متخصص، ويقرأ عينات بيانات المؤسسة، ويسجل التنفيذ؛ وكيل إدارة المشاريع يستطيع إنشاء طلب موافقة معلّق لمهمة داخلية عند طلب المستخدم صراحة | إنشاء المهمة نفسها لا يحدث إلا بعد موافقة مالك/مدير؛ لا توجد أدوات إرسال أو نشر أو مدفوعات أو إجراءات خارجية |
 | Agents Registry | سجل 15 تخصصًا يُجهّز في قاعدة البيانات لكل مؤسسة عبر migration 009 وسكربت الإعداد | حالة التشغيل تتطلب تطبيق migrations وضبط مزود AI؛ لا توجد أدوات خارجية أو تنفيذ خلفي مجدول |
 | Reports | تجميع مؤشرات من بيانات المؤسسة مع إخفاء المالية عن الأعضاء | النتائج تعتمد على اكتمال البيانات وصلاحيات قاعدة البيانات |
 | Integrations | كتالوج الخدمات وعرض بيانات الحالة المخزنة | لا يربط OAuth أو يختبر بيانات الاعتماد تلقائيًا؛ حالة Supabase المعروضة ثابتة في الواجهة |
 | Settings | قراءة وتعديل بيانات المؤسسة للمالك/المدير | لا يوجد حاليًا إعداد نشط لتبديل المؤسسة |
 | Development | مساعد نصي لشرح الكود واقتراح تحسينات | لا يقرأ المستودع تلقائيًا ولا يعدّل الكود أو ينفذ GitHub Actions |
 | QA | فحص جلسة المستخدم، وإمكانية الوصول للجداول، ووجود RLS وسياسات | ليس بديلًا عن اختبار العزل بين مؤسستين وأدوار مختلفة |
+
+
+
+**AI task proposals:** The Project Manager agent exposes one narrowly scoped tool only when the latest user message explicitly requests task creation. It validates the task payload and any project against the caller's organization, assigns the requester, hashes the exact parameters, and inserts a pending `approval_requests` row through the authenticated user's RLS-protected client. It never inserts a task directly. An owner/admin must approve the unchanged request; the server-side allow-listed RPC creates the internal task and uses an idempotency record so a retry cannot create a second task. This has been exercised transactionally on the isolated test project; the live Production environment has not been migrated and must not be used for this flow yet.
 
 ## قاعدة البيانات وملفات migrations
 
