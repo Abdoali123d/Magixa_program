@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canRunAgent, selectAgentSlug } from './agent-routing'
+import { canRunAgent, requestsTaskCreation, selectAgentSlug } from './agent-routing'
 
 describe('selectAgentSlug', () => {
   it('routes lead discovery requests to the lead research specialist', () => {
@@ -16,6 +16,21 @@ describe('selectAgentSlug', () => {
 
   it('defaults general planning to the business strategy specialist', () => {
     expect(selectAgentSlug('إيه أفضل خطوة نبدأ بيها؟')).toBe('strategy')
+  })
+})
+
+describe('requestsTaskCreation', () => {
+  it('requires an explicit Arabic task creation request', () => {
+    expect(requestsTaskCreation('عايز أضيف مهمة لمتابعة العميل')).toBe(true)
+    expect(requestsTaskCreation('اعمل لي مهمة مراجعة العرض')).toBe(true)
+    expect(requestsTaskCreation('إيه المهام المتأخرة عندنا؟')).toBe(false)
+    expect(requestsTaskCreation('حلل حالة المهام في المشروع')).toBe(false)
+  })
+
+  it('recognizes explicit English task creation requests', () => {
+    expect(requestsTaskCreation('Create a task to review the proposal')).toBe(true)
+    expect(requestsTaskCreation('Can you add task follow up customer?')).toBe(true)
+    expect(requestsTaskCreation('Show me the overdue tasks')).toBe(false)
   })
 })
 
