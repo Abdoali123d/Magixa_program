@@ -19,11 +19,20 @@ export async function GET() {
   const orgId = await resolveOrgId(supabase, user.id)
   if (!orgId) return NextResponse.json({ error: 'No organization' }, { status: 404 })
 
-  const { data } = await supabase.from('organizations')
+  const { data, error } = await supabase.from('organizations')
     .select('id, name, logo_url, website, industry, timezone, default_lang, created_at, updated_at')
     .eq('id', orgId)
     .single()
-  return NextResponse.json({ organization: data })
+
+  if (error || !data) {
+    console.error('Organization settings read failed:', error?.code ?? 'missing_record')
+    return NextResponse.json({ error: 'Unable to load organization settings' }, { status: 500 })
+  }
+
+  return NextResponse.json(
+    { organization: data },
+    { headers: { 'Cache-Control': 'private, no-store' } }
+  )
 }
 
 export async function PATCH(request: Request) {
@@ -50,8 +59,14 @@ export async function PATCH(request: Request) {
     .eq('id', orgId)
     .select('id, name, logo_url, website, industry, timezone, default_lang, created_at, updated_at')
     .single()
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error || !data) {
+    console.error('Organization settings update failed:', error?.code ?? 'missing_record')
+    return NextResponse.json({ error: 'Unable to update organization settings' }, { status: 500 })
+  }
 
   await writeAuditLog(supabase, orgId, user.id, 'update', 'organization', orgId, parsed.data as Record<string, unknown>)
-  return NextResponse.json({ organization: data })
+  return NextResponse.json(
+    { organization: data },
+    { headers: { 'Cache-Control': 'private, no-store' } }
+  )
 }
