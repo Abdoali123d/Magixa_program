@@ -177,7 +177,24 @@ async function createFollowUpApproval(
     .select('id')
     .single()
 
-  if (approvalError || !approval) {
+  let approvalId = approval?.id as string | undefined
+
+  // If a previous worker committed the approval but failed before linking it to
+  // the event, the unique event-key index returns the already-created approval.
+  if (approvalError?.code === '23505') {
+    const { data: existingApproval, error: lookupError } = await admin
+      .from('approval_requests')
+      .select('id')
+      .eq('organization_id', organizationId)
+      .eq('action_type', 'create_task')
+      .eq('parameters->>event_key', eventKey)
+      .maybeSingle()
+
+    if (lookupError) throw new Error(lookupError.message)
+    approvalId = existingApproval?.id
+  }
+
+  if (!approvalId) {
     await admin.from('automation_events')
       .update({
         status: 'error',
@@ -193,7 +210,7 @@ async function createFollowUpApproval(
     .from('automation_events')
     .update({
       status: 'approval_pending',
-      approval_request_id: approval.id,
+      approval_request_id: approvalId,
       claim_expires_at: null,
       last_error: null,
       updated_at: new Date().toISOString(),
@@ -203,7 +220,7 @@ async function createFollowUpApproval(
   if (eventUpdateError) {
     console.error('Automation event update failed after approval creation:', eventUpdateError.code)
   }
-  return true
+  return !approvalError || approvalError.code === '23505'
 }
 
 async function executeApprovedTasksForOrganization(
@@ -358,7 +375,6 @@ export async function runHourlyAutomation(executionId?: string): Promise<Automat
         .from('organization_members')
         .select('user_id,role')
         .eq('organization_id', organizationId)
-        .in('role', ['owner', 'admin'])
         .order('joined_at', { ascending: true })
 
       if (membersError) throw new Error(membersError.message)
