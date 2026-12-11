@@ -235,6 +235,86 @@ END
 $block$;
 RESET ROLE;
 
+-- Invitation creation is owner/admin-only and consumes a seat atomically.
+SELECT pg_catalog.set_config(
+  'request.jwt.claim.sub',
+  '00000000-0000-4000-8000-000000000002',
+  false
+);
+SET ROLE authenticated;
+DO $block$
+BEGIN
+  BEGIN
+    PERFORM * FROM public.create_team_invitation('member-denied@example.test', 'member');
+  EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+      IF SQLERRM = 'invitation_admin_required' THEN RETURN; END IF;
+      RAISE;
+  END;
+  RAISE EXCEPTION 'ordinary_member_created_team_invitation';
+END
+$block$;
+RESET ROLE;
+
+-- Org B has one active member: exactly three pending invitations may reserve
+-- the remaining seats. A duplicate or fifth seat must be rejected.
+SELECT pg_catalog.set_config(
+  'request.jwt.claim.sub',
+  '00000000-0000-4000-8000-000000000003',
+  false
+);
+SET ROLE authenticated;
+SELECT invitation_id AS smoke_capacity_invite_1
+FROM public.create_team_invitation('seat-2@example.test', 'member')
+\gset
+SELECT invitation_id AS smoke_capacity_invite_2
+FROM public.create_team_invitation('seat-3@example.test', 'member')
+\gset
+SELECT invitation_id AS smoke_capacity_invite_3
+FROM public.create_team_invitation('seat-4@example.test', 'admin')
+\gset
+
+DO $block$
+BEGIN
+  BEGIN
+    PERFORM * FROM public.create_team_invitation('seat-2@example.test', 'member');
+  EXCEPTION
+    WHEN SQLSTATE '23505' THEN
+      IF SQLERRM = 'team_invitation_already_pending' THEN
+        RETURN;
+      END IF;
+      RAISE;
+  END;
+  RAISE EXCEPTION 'duplicate_pending_invitation_should_fail';
+END
+$block$;
+
+DO $block$
+BEGIN
+  BEGIN
+    PERFORM * FROM public.create_team_invitation('seat-5@example.test', 'member');
+  EXCEPTION
+    WHEN SQLSTATE '23514' THEN
+      IF SQLERRM = 'team_capacity_reached' THEN
+        RETURN;
+      END IF;
+      RAISE;
+  END;
+  RAISE EXCEPTION 'fifth_team_seat_should_fail';
+END
+$block$;
+
+DO $block$
+BEGIN
+  IF pg_catalog.has_table_privilege(current_user, 'public.invitations', 'INSERT')
+     OR pg_catalog.has_table_privilege(current_user, 'public.invitations', 'UPDATE')
+     OR pg_catalog.has_table_privilege(current_user, 'public.invitations', 'DELETE') THEN
+    RAISE EXCEPTION 'authenticated_role_has_direct_invitation_write_privileges';
+  END IF;
+END
+$block$;
+RESET ROLE;
+
 -- Check the complete application RLS inventory and function ACLs.
 DO $block$
 DECLARE
