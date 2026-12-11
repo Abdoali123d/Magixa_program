@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  getLeadFollowUpCutoff,
   getLeadFollowUpEventKey,
   isLeadFollowUpCandidate,
   type FollowUpLead,
@@ -20,6 +21,17 @@ function lead(overrides: Partial<FollowUpLead> = {}): FollowUpLead {
 }
 
 describe('lead follow-up automation rules', () => {
+  it('uses the configured 72-hour stale window exactly', () => {
+    const now = new Date('2026-12-10T10:00:00.000Z')
+    expect(getLeadFollowUpCutoff(now).toISOString()).toBe('2026-12-07T10:00:00.000Z')
+    expect(getLeadFollowUpCutoff(now, 48).toISOString()).toBe('2026-12-08T10:00:00.000Z')
+  })
+
+  it('rejects invalid cutoff inputs rather than silently disabling follow-ups', () => {
+    expect(() => getLeadFollowUpCutoff(new Date(Number.NaN))).toThrow(RangeError)
+    expect(() => getLeadFollowUpCutoff(cutoff, 0)).toThrow(RangeError)
+    expect(() => getLeadFollowUpCutoff(cutoff, Number.NaN)).toThrow(RangeError)
+  })
   it('selects a contacted lead whose last contact is older than the cutoff', () => {
     expect(isLeadFollowUpCandidate(lead(), cutoff)).toBe(true)
   })
