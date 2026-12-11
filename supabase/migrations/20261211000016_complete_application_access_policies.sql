@@ -16,11 +16,24 @@ CREATE POLICY members_read_org_memberships
 -- Organization metadata is visible to its own members, never writable directly.
 ALTER TABLE public.organizations ENABLE ROW LEVEL SECURITY;
 REVOKE INSERT, UPDATE, DELETE ON public.organizations FROM PUBLIC, anon, authenticated;
+REVOKE UPDATE ON public.organizations FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.organizations TO authenticated;
+GRANT UPDATE (name, website, industry, timezone, default_lang) ON public.organizations TO authenticated;
 DROP POLICY IF EXISTS members_read_own_organization ON public.organizations;
 CREATE POLICY members_read_own_organization
   ON public.organizations FOR SELECT
   USING (id = public.get_user_org_id());
+DROP POLICY IF EXISTS admins_update_own_organization ON public.organizations;
+CREATE POLICY admins_update_own_organization
+  ON public.organizations FOR UPDATE
+  USING (
+    id = public.get_user_org_id()
+    AND public.get_user_role(id) IN ('owner', 'admin')
+  )
+  WITH CHECK (
+    id = public.get_user_org_id()
+    AND public.get_user_role(id) IN ('owner', 'admin')
+  );
 
 -- Team directory: a user may read their own profile and profiles of teammates.
 -- Profile edits are restricted to the authenticated user's non-sensitive fields.
@@ -91,7 +104,14 @@ CREATE POLICY admins_read_org_approval_decisions
 
 -- Integration records may contain encrypted provider credentials. Admin-only.
 ALTER TABLE public.integrations ENABLE ROW LEVEL SECURITY;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.integrations TO authenticated;
+REVOKE SELECT ON public.integrations FROM PUBLIC, anon, authenticated;
+GRANT SELECT (id, service_name, display_name, status, metadata, last_tested_at, error_message)
+  ON public.integrations TO authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.integrations TO authenticated;
+DROP POLICY IF EXISTS members_read_org_integrations ON public.integrations;
+CREATE POLICY members_read_org_integrations
+  ON public.integrations FOR SELECT
+  USING (organization_id = public.get_user_org_id());
 DROP POLICY IF EXISTS admins_manage_org_integrations ON public.integrations;
 CREATE POLICY admins_manage_org_integrations
   ON public.integrations FOR ALL
@@ -107,8 +127,9 @@ CREATE POLICY admins_manage_org_integrations
 -- Invitation tokens are private. Members must never be able to enumerate
 -- invitations or read bearer tokens; only owners/admins may list invite metadata.
 ALTER TABLE public.invitations ENABLE ROW LEVEL SECURITY;
-REVOKE INSERT, UPDATE, DELETE ON public.invitations FROM PUBLIC, anon, authenticated;
-GRANT SELECT ON public.invitations TO authenticated;
+REVOKE SELECT, INSERT, UPDATE, DELETE ON public.invitations FROM PUBLIC, anon, authenticated;
+GRANT SELECT (id, organization_id, email, role, invited_by, expires_at, accepted_at, created_at)
+  ON public.invitations TO authenticated;
 DROP POLICY IF EXISTS admins_read_org_invitations ON public.invitations;
 CREATE POLICY admins_read_org_invitations
   ON public.invitations FOR SELECT
