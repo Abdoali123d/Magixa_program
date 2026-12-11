@@ -242,4 +242,22 @@ CREATE POLICY admins_manage_org_system_settings
     AND public.get_user_role(organization_id) IN ('owner', 'admin')
   );
 
+-- Credential-bearing integration metadata is never exposed to authenticated clients.
+-- The UI receives only non-secret connection status fields through an admin-gated API.
+REVOKE SELECT ON public.integrations FROM PUBLIC, anon, authenticated;
+GRANT SELECT (id, service_name, display_name, status, last_tested_at)
+  ON public.integrations TO authenticated;
+DROP POLICY IF EXISTS members_read_org_integrations ON public.integrations;
+DROP POLICY IF EXISTS admins_manage_org_integrations ON public.integrations;
+CREATE POLICY admins_manage_org_integrations
+  ON public.integrations FOR ALL
+  USING (
+    organization_id = public.get_user_org_id()
+    AND public.get_user_role(organization_id) IN ('owner', 'admin')
+  )
+  WITH CHECK (
+    organization_id = public.get_user_org_id()
+    AND public.get_user_role(organization_id) IN ('owner', 'admin')
+  );
+
 COMMIT;
