@@ -42,8 +42,8 @@ This is strong evidence that the initial schema was installed manually (or outsi
    ```bash
    supabase db push --dry-run --remote
    ```
-   The preview must list only the timestamped migrations `20261211000002` through `20261211000011`, in order. If it proposes 001, unexpected migrations, a reset, or destructive DDL, stop and reconcile the baseline.
-6. Review the dry-run output and the SQL, then take a fresh backup. Applying migrations 002–011 to this existing project is a **production database change** and requires explicit release approval. After approval, only one operator should execute:
+   The preview must list only the timestamped migrations `20261211000002` through `20261211000012`, in order. If it proposes 001, unexpected migrations, a reset, or destructive DDL, stop and reconcile the baseline.
+6. Review the dry-run output and the SQL, then take a fresh backup. Applying migrations 002–012 to this existing project is a **production database change** and requires explicit release approval. After approval, only one operator should execute:
    ```bash
    supabase db push --remote
    supabase migration list --remote
@@ -71,8 +71,8 @@ This is strong evidence that the initial schema was installed manually (or outsi
 - No direct execution of the advisory's five `ENABLE ROW LEVEL SECURITY` statements without the matching policies and grants.
 - No manual pasting of migrations into the hosted SQL editor without tracking and verification.
 - No `supabase db reset`, destructive recreation of tables, or replacement of existing organization/user data.
-- Do not run migration 011 until migrations 002–010 have been reviewed and verified; it depends on their roles, helper functions, triggers, task schema, and approval tables.
-- Keep scheduled automation inactive in Production until migration 011 is applied and its tests pass. The Vercel deployment alone does not create the database tables it depends on.
+- Do not run migration 011 until migrations 002–010 have been reviewed and verified; it depends on their roles, helper functions, triggers, task schema, and approval tables. Apply migration 012 only after the invitation schema and RLS policies from migrations 002–003 are verified.
+- Keep scheduled automation inactive in Production until migration 011 is applied and its tests pass. Keep invitation acceptance disabled until migration 012 is applied and its email-binding/replay tests pass. The Vercel deployment alone does not create the database tables or RPCs these features depend on.
 
 ## Tooling note
 
