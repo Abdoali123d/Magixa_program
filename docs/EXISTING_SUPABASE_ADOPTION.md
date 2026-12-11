@@ -8,7 +8,7 @@ This runbook exists because the hosted MAGIXA Supabase project already contains 
 
 The hosted `public` schema was inspected with table/column metadata only.
 
-- 23 of 23 tables created by `001_initial_schema.sql` are present.
+- 23 of 23 tables created by `20261208215956_initial_schema.sql` are present.
 - The column-name comparison found no missing or extra column names across those 23 tables.
 - The current RLS state differs from the fully hardened state: these five tables have RLS disabled:
   - `public.invitations`
@@ -30,17 +30,17 @@ This is strong evidence that the initial schema was installed manually (or outsi
    supabase migration list --remote
    supabase db diff --help
    ```
-3. Compare the complete hosted schema with `001_initial_schema.sql`: tables, column types, enum types and values, nullability, defaults, primary/foreign/unique/check constraints, indexes, functions, triggers, RLS flags, policies, grants, and extensions. Resolve any difference before proceeding. Do not infer that the schema is identical from the column-name check alone.
+3. Compare the complete hosted schema with `20261208215956_initial_schema.sql`: tables, column types, enum types and values, nullability, defaults, primary/foreign/unique/check constraints, indexes, functions, triggers, RLS flags, policies, grants, and extensions. Resolve any difference before proceeding. Do not infer that the schema is identical from the column-name check alone.
 4. **Only when the comparison proves that migration 001 is already fully present**, record that baseline in Supabase's migration history without executing its SQL again:
    ```bash
-   supabase migration repair 001 --status applied --remote
+   supabase migration repair 20261208215956 --status applied --remote
    ```
-   This command changes the migration-history table only; it does not apply or repair schema SQL. If the checked-in migration version `001` is not accepted by the installed CLI, stop and normalize the repository migration version names before continuing. Do not substitute a guessed version.
+   This command changes the migration-history table only; it does not apply or repair schema SQL. The baseline migration version is `20261208215956`, matching the first 14-digit prefix in the checked-in filename.
 5. Preview the remaining migrations:
    ```bash
    supabase db push --dry-run --remote
    ```
-   The preview must list only the unrecorded migrations 002–011, in order. If it proposes 001, unexpected migrations, a reset, or destructive DDL, stop and reconcile the baseline.
+   The preview must list only the timestamped migrations `20261211000002` through `20261211000011`, in order. If it proposes 001, unexpected migrations, a reset, or destructive DDL, stop and reconcile the baseline.
 6. Review the dry-run output and the SQL, then take a fresh backup. Applying migrations 002–011 to this existing project is a **production database change** and requires explicit release approval. After approval, only one operator should execute:
    ```bash
    supabase db push --remote
