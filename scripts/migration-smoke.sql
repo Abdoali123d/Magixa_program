@@ -164,7 +164,6 @@ SELECT pg_catalog.set_config(
   false
 );
 SET ROLE authenticated;
-SET ROLE authenticated;
 DO $block$
 BEGIN
   BEGIN
