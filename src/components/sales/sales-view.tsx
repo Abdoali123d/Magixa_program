@@ -347,11 +347,17 @@ function OpportunityModal({ onClose, onSaved, initialData }: {
               <select value={form.status} onChange={e => setForm(f=>({...f,status:e.target.value}))}
                 className="h-9 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 text-sm text-slate-100 focus:border-cyan-500 focus:outline-none appearance-none">
                 <option value="NEW">جديد</option>
+                <option value="CONTACTED">تم التواصل</option>
+                <option value="REPLIED">رد العميل</option>
                 <option value="QUALIFIED">مؤهل</option>
+                <option value="INTERESTED">مهتم</option>
+                <option value="MEETING_REQUESTED">طلب اجتماع</option>
                 <option value="PROPOSAL_SENT">عرض مرسل</option>
                 <option value="NEGOTIATION">تفاوض</option>
+                <option value="WON">مكتمل</option>
                 <option value="LOST">خسارة</option>
                 <option value="NOT_INTERESTED">غير مهتم</option>
+                <option value="FOLLOW_UP_LATER">متابعة لاحقًا</option>
               </select>
             </div>
             <div>
