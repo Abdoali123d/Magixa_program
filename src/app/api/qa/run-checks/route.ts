@@ -18,7 +18,8 @@ const EXPECTED_TABLES = [
   'sales_opportunities', 'communication_records', 'projects', 'tasks',
   'content_items', 'financial_transactions', 'knowledge_documents',
   'integrations', 'notifications', 'system_settings', 'marketing_campaigns',
-  'ai_usage_limits',
+  'ai_usage_limits', 'automation_runs', 'automation_events',
+  'approval_action_executions', 'automation_task_effects',
 ]
 
 export async function POST() {
@@ -47,6 +48,8 @@ export async function POST() {
     'financial_transactions',
     'integrations',
     'system_settings',
+    'automation_runs', 'automation_events',
+    'approval_action_executions', 'automation_task_effects',
   ])
 
   const checks: Record<'auth' | 'db' | 'ai' | 'code' | 'config', Check[]> = {
@@ -69,6 +72,7 @@ export async function POST() {
     'projects', 'tasks', 'financial_transactions', 'approval_requests',
     'approval_decisions', 'agents', 'agent_executions', 'agent_messages',
     'knowledge_documents', 'integrations', 'system_settings', 'marketing_campaigns',
+    'automation_runs', 'automation_events', 'approval_action_executions', 'automation_task_effects',
   ]
 
   for (const table of tablesToProbe) {
