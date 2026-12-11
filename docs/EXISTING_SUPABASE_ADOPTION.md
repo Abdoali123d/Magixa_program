@@ -67,13 +67,14 @@ This is strong evidence that the initial schema was installed manually (or outsi
 | 011 | Hourly automation records and idempotent approved internal task execution |
 | 012 | Email-bound, one-time team invitation acceptance; automatic email delivery is not configured |
 | 013 | Atomic team-seat reservations with an organization-scoped advisory lock; removes direct client invitation writes |
+| 014 | Enforces the current single-organization-per-account model; aborts if existing duplicate memberships are found |
 
 ## Explicit stop conditions
 
 - No direct execution of the advisory's five `ENABLE ROW LEVEL SECURITY` statements without the matching policies and grants.
 - No manual pasting of migrations into the hosted SQL editor without tracking and verification.
 - No `supabase db reset`, destructive recreation of tables, or replacement of existing organization/user data.
-- Do not run migration 011 until migrations 002–010 have been reviewed and verified; it depends on their roles, helper functions, triggers, task schema, and approval tables. Apply migrations 012–013 only after the invitation schema and RLS policies from migrations 002–003 are verified. Migration 013 revokes direct authenticated invitation writes and routes creation/acceptance through the atomic RPCs.
+- Do not run migration 011 until migrations 002–010 have been reviewed and verified; it depends on their roles, helper functions, triggers, task schema, and approval tables. Apply migrations 012–013 only after the invitation schema and RLS policies from migrations 002–003 are verified. Apply migration 014 only after confirming the single-organization-per-account decision and checking that no user has multiple memberships. Migration 013 revokes direct authenticated invitation writes and routes creation/acceptance through the atomic RPCs.
 - Keep scheduled automation inactive in Production until migration 011 is applied and its tests pass. Keep invitation acceptance disabled until migration 012 is applied and its email-binding/replay tests pass. The Vercel deployment alone does not create the database tables or RPCs these features depend on.
 
 ## Tooling note
