@@ -15,11 +15,11 @@ Add a test user who belongs to both Org A and Org B. Verify the chosen model exp
 ## Preconditions
 
 1. Create a disposable Supabase project with the same Postgres/Supabase major versions as production.
-2. Apply `001_initial_schema.sql`, then `002_security_hardening.sql`, `003_tenant_integrity_and_notification_grants.sql`, `004_application_table_policies.sql`, `005_lock_approval_writes_to_rpc.sql`, `006_restrict_agent_prompt_visibility.sql`, `007_marketing_campaigns.sql`, `008_ai_usage_quotas.sql`, `009_seed_specialist_agents.sql`, and finally `010_agent_history_privacy_and_helper_grants.sql`.
+2. Apply `001_initial_schema.sql`, then `002_security_hardening.sql`, `003_tenant_integrity_and_notification_grants.sql`, `004_application_table_policies.sql`, `005_lock_approval_writes_to_rpc.sql`, `006_restrict_agent_prompt_visibility.sql`, `007_marketing_campaigns.sql`, `008_ai_usage_quotas.sql`, `009_seed_specialist_agents.sql`, `010_agent_history_privacy_and_helper_grants.sql`, and finally `011_automation_engine_and_approved_task_execution.sql`.
 3. Create two test organizations (Org A and Org B).
 4. Create three authenticated users: A-owner (owner of Org A), A-member (member of Org A), and B-owner (owner of Org B).
 5. Ensure each user has a matching `public.profiles` row and `public.organization_members` row.
-6. Seed disposable rows in all application tables, including finance, invitations, approvals, agents, executions, messages, integrations, notifications, settings, and marketing campaigns.
+6. Seed disposable rows in all application tables, including finance, invitations, approvals, agents, executions, messages, integrations, notifications, settings, marketing campaigns, automation runs/events, and approved action executions.
 7. Use only disposable data. Never use real customer data or production credentials.
 
 ## Required role and tenant-isolation matrix
@@ -280,6 +280,36 @@ Do not mark this migration production-ready until:
 - The exposed Supabase service-role and Groq credentials have been rotated and old credentials revoked.
 
 This is a test plan, not evidence that the migration has been executed or runtime behavior has passed.
+
+## Scheduled company automation and approved task execution (migration 011)
+
+The scheduled entrypoint is a Vercel Schedules private function configured for every hour in `Africa/Cairo`. It must run only when `VERCEL_ENV=production`; Preview and local schedule invocations must return without database mutations. The current automation rule is intentionally narrow: detect non-blocked, non-deleted leads with an eligible active follow-up status and a last-contact timestamp at least 72 hours old, then create one internal `create_task` approval proposal. No message, external call, publication, financial transaction, or delete action is permitted.
+
+| Test | Expected result |
+|---|---|
+| Preview or local schedule event | No writes to any organization table |
+| Production schedule event | One scheduled run record per organization and Cairo-hour key |
+| Lead has a blocked or soft-deleted flag | No follow-up proposal |
+| Lead's status is not an eligible follow-up status | No follow-up proposal |
+| Lead was contacted within the last 72 hours | No follow-up proposal |
+| Eligible stale lead without an existing event | One automation event and one pending approval request |
+| Same lead/contact timestamp is scanned by overlapping schedules | Exactly one event and one approval request |
+| Worker crashes after approval insert but before linking event | Retry reuses the approval with the unique event-key index |
+| Approval is pending or rejected | No task is created |
+| Approval is approved by owner/admin with unchanged parameters hash | Exactly one internal task is created |
+| Approved action payload hash differs from stored hash | No task is created |
+| Approved task has an assignee from another organization | No task is created |
+| Approved task references a project in another organization | No task is created |
+| Scheduled worker retries a successfully executed approval | Existing task is returned; no duplicate task |
+| Authenticated member directly inserts/updates automation state | Denied |
+| Authenticated non-admin reads automation runs/events/action executions | Denied / zero rows |
+| Authenticated owner/admin reads their organization's automation activity | Allowed |
+| Automation action executor is invoked by anon/authenticated | Execute denied; service_role only |
+| Automation action type is anything other than `create_task` | Skipped; no external side effect |
+
+The scheduler and engine are deliberately idempotent. The approval row is locked during execution, and `automation_task_effects.approval_request_id` is unique. A retry may resume a failed action, but a completed effect cannot create a second task. The first implementation is a rule-based hourly supervisor, not continuous real-time monitoring or a fully autonomous agent planner.
+
+Vercel Schedules was announced as public beta on November 5, 2026. Hobby includes up to 5,000 schedule runs per month; an hourly schedule is about 720 runs in a typical 30-day month. Verify current team usage and platform state before relying on this limit. The schedule only becomes active when a deployment containing the static schedule configuration is promoted to the relevant environment. See the official [Vercel Schedules announcement](https://vercel.com/changelog/vercel-schedules-is-now-in-public-beta).
 
 ## AI endpoint authorization and usage controls
 
