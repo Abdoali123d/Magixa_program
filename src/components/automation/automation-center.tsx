@@ -109,7 +109,28 @@ export function AutomationCenter() {
     }
   }, [])
 
-  useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    let active = true
+
+    void (async () => {
+      try {
+        const response = await fetch('/api/automation', { cache: 'no-store' })
+        const payload = await response.json()
+        if (!response.ok) throw new Error(payload.error ?? 'تعذر تحميل سجل الأتمتة')
+        if (active) setData(payload as AutomationData)
+      } catch (cause) {
+        if (active) {
+          setError(cause instanceof Error ? cause.message : 'حدث خطأ غير متوقع')
+        }
+      } finally {
+        if (active) setLoading(false)
+      }
+    })()
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   const latestRun = data?.runs[0]
   const pendingApprovals = data?.events.filter(event => event.status === 'approval_pending').length ?? 0
