@@ -603,3 +603,21 @@ BEGIN
 END
 $block$;
 
+
+
+-- The final migration must leave a server-only readiness marker. This prevents
+-- first-run setup from proceeding against a partially migrated database.
+DO $block$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.magixa_schema_version
+    WHERE version = '20261211000016'
+  ) THEN
+    RAISE EXCEPTION 'final_migration_readiness_marker_missing';
+  END IF;
+  IF pg_catalog.has_table_privilege('authenticated', 'public.magixa_schema_version', 'SELECT')
+     OR pg_catalog.has_table_privilege('anon', 'public.magixa_schema_version', 'SELECT') THEN
+    RAISE EXCEPTION 'schema_readiness_marker_must_remain_private';
+  END IF;
+END
+$block$;
