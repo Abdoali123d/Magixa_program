@@ -9,7 +9,7 @@ This runbook exists because the hosted MAGIXA Supabase project already contains 
 The hosted `public` schema was inspected with table/column metadata only.
 
 - 23 of 23 tables created by `20261208215956_initial_schema.sql` are present.
-- The column-name comparison found no missing baseline column names, but five additional live columns were identified: `approval_requests.risk_level`, `leads.contact_name`, `leads.created_at`, `leads.email`, and `integrations.encrypted_credentials`. These appear additive; their full type/default/constraint compatibility still requires inspection.
+- The live catalog exposes the same 23 baseline table names and the inspected application columns include expected baseline fields. This is not proof of complete baseline equivalence: exact types, nullability, defaults, enum definitions, constraints, indexes, triggers, functions, grants, and policies must all be compared before migration repair.
 - The current RLS state differs from the fully hardened state: these five tables have RLS disabled:
   - `public.invitations`
   - `public.agent_messages`
@@ -96,3 +96,15 @@ This is strong evidence that the initial schema was installed manually (or outsi
 ## Tooling note
 
 `scripts/apply-migration.mjs` intentionally exits with a message explaining that generic SQL execution is disabled. Keep this fail-closed behavior; do not add a shortcut that silently executes SQL against the configured production project.
+
+## Fresh catalog verification addendum (2026-12-11)
+
+A second live catalog pass was completed using read-only Supabase queries. It confirmed the project is active and healthy, contains 23 public application tables, and has an empty migration ledger. The visible row counts are: organizations 1, profiles 2, organization_members 1, agents 5, knowledge_documents 1; the remaining listed application tables currently report zero rows. No data was changed.
+
+The live trigger inventory currently shows only the eight `update_updated_at()` timestamp triggers on agents, approval_requests, content_items, customers, financial_transactions, leads, projects, and tasks. The tenant-reference enforcement triggers defined in migration 003 are not present in this live trigger inventory. The three live public helper functions still have no configured `search_path`; their definitions remain SECURITY DEFINER for the two organization lookup helpers. The Security Advisor still reports the five RLS-disabled tables, the two anon-callable SECURITY DEFINER helpers, leaked-password protection disabled, the notifications auth-initplan warning, and overlapping permissive agent SELECT policies.
+
+The live catalog also confirms the notifications table currently has a broad table-level UPDATE grant; migration 003's intended column-only `is_read` update grant is not in effect. This must be corrected only after the app's notification read/write paths and policy matrix have been tested.
+
+A reusable, strictly read-only SQL preflight has been added at `scripts/live-supabase-preflight.sql`. It inventories RLS, policy coverage, SECURITY DEFINER functions and search paths, notification grants, triggers, migration history, and foreign keys. It is diagnostic only; it does not apply any security change.
+
+**Important clarification:** the current project has one organization membership row and no evidence of duplicate memberships from the table summary, but this does not authorize migration 014 until the duplicate check is run against the full membership data and the application model is validated. Likewise, 23 matching table names do not prove that baseline 001 can safely be marked applied.
