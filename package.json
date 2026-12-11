@@ -10,7 +10,8 @@
     "setup": "node scripts/setup.mjs",
     "migrate": "node scripts/apply-migration.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:migrations": "bash scripts/test-migrations.sh"
   },
   "dependencies": {
     "@ai-sdk/groq": "^4.0.93",
