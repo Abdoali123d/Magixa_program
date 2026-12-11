@@ -223,7 +223,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'تعذر تسجيل تشغيل الوكيل؛ لم يتم تنفيذ الطلب.' }, { status: 503 })
   }
 
-  let pendingApproval: { id: string; title: string } | null = null
+  const pendingApprovalRef: { current: { id: string; title: string } | null } = { current: null }
   let taskProposalInFlight = false
 
   try {
@@ -264,7 +264,7 @@ export async function POST(request: Request) {
             description: 'أنشئ طلب موافقة لمهمة داخلية فقط عندما يطلب المستخدم صراحة إضافة أو إنشاء مهمة. لا تنشئ المهمة مباشرة ولا تنفذ أي إجراء خارجي. عند النجاح سيصل رقم الطلب إلى المستخدم ليراجعه المالك أو المدير.',
             inputSchema: taskApprovalInputSchema,
             execute: async (rawInput) => {
-              if (pendingApproval || taskProposalInFlight) {
+              if (pendingApprovalRef.current || taskProposalInFlight) {
                 return { created: false, reason: 'one_task_proposal_per_turn', message: 'تم السماح بطلب مهمة واحدة فقط في كل رسالة.' }
               }
 
@@ -315,7 +315,7 @@ export async function POST(request: Request) {
                 return { created: false, reason: 'approval_request_failed', message: 'تعذر تسجيل طلب الموافقة. لم يتم إنشاء أي مهمة.' }
               }
 
-              pendingApproval = { id: approval.id, title: input.title }
+              pendingApprovalRef.current = { id: approval.id, title: input.title }
                 return {
                   created: true,
                   status: 'pending',
@@ -342,9 +342,9 @@ export async function POST(request: Request) {
     })
 
     const tokenUsage = extractAITokenUsage(result.totalUsage ?? result.usage)
-    const executionMode = pendingApproval ? 'approval_gated' : 'read_only'
-    const responseText = result.text || (pendingApproval
-      ? `تم تجهيز طلب الموافقة على المهمة «${pendingApproval.title}». رقم الطلب: ${pendingApproval.id}. لم يتم إنشاء المهمة بعد.`
+    const executionMode = pendingApprovalRef.current ? 'approval_gated' : 'read_only'
+    const responseText = result.text || (pendingApprovalRef.current
+      ? `تم تجهيز طلب الموافقة على المهمة «${pendingApprovalRef.current.title}». رقم الطلب: ${pendingApprovalRef.current.id}. لم يتم إنشاء المهمة بعد.`
       : '')
     const output = {
       content: responseText,
@@ -352,7 +352,7 @@ export async function POST(request: Request) {
       token_usage: tokenUsage,
       data_sources: agentContext.dataSources,
       execution_mode: executionMode,
-      approval_request_id: pendingApproval?.id ?? null,
+      approval_request_id: pendingApprovalRef.current?.id ?? null,
     }
 
     const { error: assistantMessageError } = await admin.from('agent_messages').insert({
@@ -384,7 +384,7 @@ export async function POST(request: Request) {
       agent_slug: agentSlug,
       data_sources: agentContext.dataSources,
       execution_mode: executionMode,
-      approval_request_id: pendingApproval?.id ?? null,
+      approval_request_id: pendingApprovalRef.current?.id ?? null,
       token_usage: tokenUsage,
     })
 
@@ -397,14 +397,14 @@ export async function POST(request: Request) {
       provider: getProviderName(),
       tokenUsage,
       routingMode: executionMode,
-      requiresApproval: Boolean(pendingApproval),
-      approvalRequestId: pendingApproval?.id ?? null,
-      approvalUrl: pendingApproval ? '/approvals' : null,
+      requiresApproval: Boolean(pendingApprovalRef.current),
+      approvalRequestId: pendingApprovalRef.current?.id ?? null,
+      approvalUrl: pendingApprovalRef.current ? '/approvals' : null,
       configured: true,
     })
   } catch {
-    if (pendingApproval) {
-      const fallbackText = `تم تسجيل طلب الموافقة على المهمة «${pendingApproval.title}». رقم الطلب: ${pendingApproval.id}. تعذر توليد ملخص إضافي، لكن الطلب محفوظ ويمكن مراجعته من مركز الموافقات.`
+    if (pendingApprovalRef.current) {
+      const fallbackText = `تم تسجيل طلب الموافقة على المهمة «${pendingApprovalRef.current.title}». رقم الطلب: ${pendingApprovalRef.current.id}. تعذر توليد ملخص إضافي، لكن الطلب محفوظ ويمكن مراجعته من مركز الموافقات.`
       const fallbackUsage = { inputTokens: null, outputTokens: null, totalTokens: null }
       await admin.from('agent_messages').insert({
         execution_id: execution.id,
@@ -420,7 +420,7 @@ export async function POST(request: Request) {
             token_usage: fallbackUsage,
             data_sources: agentContext.dataSources,
             execution_mode: 'approval_gated',
-            approval_request_id: pendingApproval.id,
+            approval_request_id: pendingApprovalRef.current.id,
             generation_warning: 'summary_generation_failed_after_approval_was_saved',
           },
           completed_at: new Date().toISOString(),
@@ -432,7 +432,7 @@ export async function POST(request: Request) {
       await writeAuditLog(admin, organizationId, user.id, 'agent_execution.completed', 'agent_execution', execution.id, {
         agent_slug: agentSlug,
         execution_mode: 'approval_gated',
-        approval_request_id: pendingApproval.id,
+        approval_request_id: pendingApprovalRef.current.id,
       })
 
       return NextResponse.json({
@@ -445,7 +445,7 @@ export async function POST(request: Request) {
         tokenUsage: fallbackUsage,
         routingMode: 'approval_gated',
         requiresApproval: true,
-        approvalRequestId: pendingApproval.id,
+        approvalRequestId: pendingApprovalRef.current.id,
         approvalUrl: '/approvals',
         configured: true,
       })
