@@ -9,6 +9,12 @@ import { Button } from '@/components/ui/button'
 import { formatDateTime, timeAgo, cn } from '@/lib/utils'
 import type { RiskLevel } from '@/types'
 
+interface ActionExecution {
+  status: 'running' | 'completed' | 'failed'
+  result?: { task_id?: string } | null
+  error_message?: string | null
+}
+
 interface ApprovalRequest {
   id: string
   action_type: string
@@ -22,6 +28,7 @@ interface ApprovalRequest {
   initiated_by: string
   expires_at?: string
   created_at: string
+  action_execution?: ActionExecution[] | null
 }
 
 const RISK_COLORS: Record<RiskLevel, string> = {
@@ -90,7 +97,7 @@ export function ApprovalsCenter() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h2 className="text-lg font-bold text-slate-100">مركز الموافقات</h2>
-          <p className="text-sm text-slate-500">كل إجراء خارجي من الوكلاء يتطلب موافقتك أولاً</p>
+          <p className="text-sm text-slate-500">راجع الإجراءات المقترحة وتابع تنفيذها بعد الموافقة</p>
         </div>
         <div className="flex items-center gap-2 rounded-lg border border-green-500/30 bg-green-500/5 px-3 py-2">
           <Shield className="h-4 w-4 text-green-400" />
@@ -105,8 +112,8 @@ export function ApprovalsCenter() {
           <div>
             <p className="text-sm font-semibold text-cyan-300 mb-1">مبدأ الحكم البشري</p>
             <p className="text-xs text-slate-400 leading-relaxed">
-              الوكلاء يقترحون، أنت تقرر. كل إجراء خارجي (رسائل، نشر، تعديل بيانات) يمر هنا أولاً.
-              تغيير المعاملات بعد الموافقة يلغيها تلقائياً بفحص hash التكامل.
+              النظام يكتشف الاحتياجات ويقترح إجراءات داخلية، وأنت توافق قبل التنفيذ.
+              الإجراءات الخارجية مثل الرسائل والنشر تظل معطلة حتى ربط مزود رسمي ومراجعة صلاحياته.
             </p>
           </div>
         </div>
@@ -116,7 +123,7 @@ export function ApprovalsCenter() {
       <div className="grid grid-cols-3 gap-3">
         {[
           { key: 'pending', label: 'معلقة', value: counts.pending, color: 'text-yellow-400' },
-          { key: 'approved', label: 'مكتملة', value: counts.approved, color: 'text-green-400' },
+          { key: 'approved', label: 'موافق عليها', value: counts.approved, color: 'text-green-400' },
           { key: 'rejected', label: 'مرفوضة', value: counts.rejected, color: 'text-red-400' },
         ].map(s => (
           <button
@@ -204,12 +211,32 @@ export function ApprovalsCenter() {
                       item.status === 'approved' ? 'border-green-500/30 bg-green-500/10 text-green-300' :
                       'border-red-500/30 bg-red-500/10 text-red-300'
                     )}>
-                      {item.status === 'pending' ? 'معلق' : item.status === 'approved' ? 'مكتمل' : item.status === 'rejected' ? 'مرفوض' : 'تعديل مطلوب'}
+                      {item.status === 'pending' ? 'معلق' : item.status === 'approved' ? 'موافق عليه' : item.status === 'rejected' ? 'مرفوض' : 'تعديل مطلوب'}
                     </span>
                   </div>
 
                   <h3 className="text-sm font-semibold text-slate-100">{item.action_description}</h3>
                   <p className="text-xs text-slate-400 mt-1 leading-relaxed">{item.reason}</p>
+
+                  {item.status === 'approved' && item.action_type === 'create_task' && (() => {
+                    const execution = item.action_execution?.[0]
+                    return (
+                      <div className={cn(
+                        'mt-3 rounded-lg border px-3 py-2 text-xs',
+                        execution?.status === 'completed'
+                          ? 'border-green-500/30 bg-green-500/5 text-green-300'
+                          : execution?.status === 'failed'
+                            ? 'border-red-500/30 bg-red-500/5 text-red-300'
+                            : 'border-cyan-500/30 bg-cyan-500/5 text-cyan-300'
+                      )}>
+                        {execution?.status === 'completed'
+                          ? 'تم إنشاء المهمة وربطها بالموافقة.'
+                          : execution?.status === 'failed'
+                            ? 'الموافقة سُجلت، لكن التنفيذ فشل. سيعيد محرك الأتمتة المحاولة.'
+                            : 'تمت الموافقة؛ محرك الأتمتة سيكمل إنشاء المهمة.'}
+                      </div>
+                    )
+                  })()}
 
                   {/* Parameters */}
                   {Object.keys(item.parameters).length > 0 && (
