@@ -108,3 +108,15 @@ The live catalog also confirms the notifications table currently has a broad tab
 A reusable, strictly read-only SQL preflight has been added at `scripts/live-supabase-preflight.sql`. It inventories RLS, policy coverage, SECURITY DEFINER functions and search paths, notification grants, triggers, migration history, and foreign keys. It is diagnostic only; it does not apply any security change.
 
 **Important clarification:** the current project has one organization membership row and no evidence of duplicate memberships from the table summary, but this does not authorize migration 014 until the duplicate check is run against the full membership data and the application model is validated. Likewise, 23 matching table names do not prove that baseline 001 can safely be marked applied.
+
+### Feature-migration presence check (same read-only session)
+
+The hosted schema was also checked against the objects introduced by later migrations:
+
+- The live `agents` table contains **5** distinct seeded slugs: `ceo`, `crm`, `finance`, `marketing`, and `pm`. Migration 009 defines 15 specialist agents, so the other 10 are not currently provisioned in this hosted organization. The 15 definitions in Git are not evidence that all 15 are live.
+- The live public schema does not currently contain the tables introduced by migrations 007, 008, and 011: `marketing_campaigns`, `ai_usage_limits`, `automation_runs`, `automation_events`, `approval_action_executions`, and `automation_task_effects`. Therefore marketing-campaign persistence, database-backed AI quotas, and the new approval-backed automation engine are not yet installed in this hosted database.
+- Migration 012/013 invitation RPCs and migration 014's one-membership-per-user unique index are also not evidenced in the live migration ledger; they must not be assumed available.
+- The live membership table currently reports one row, one distinct user, and zero users with multiple memberships. This is only a current data snapshot; the duplicate-membership assertion in migration 014 still must be run as part of a controlled migration preflight.
+- The live project contains one organization. The 5 existing agents are baseline records, not proof that the 15-agent specialist registry is fully provisioned.
+
+This confirms that the production database is still substantially behind the feature migrations even though the CI disposable database can apply all 14 migrations. Do not enable automation or claim the specialist suite is live until the feature migrations are safely adopted and verified.
