@@ -125,6 +125,18 @@ const REQUIRED_TABLES = [
   'automation_events',
   'approval_action_executions',
   'automation_task_effects',
+  'contacts',
+  'sales_opportunities',
+  'communication_records',
+  'system_settings',
+  'agent_messages',
+  'agent_executions',
+  'approval_decisions',
+  'integrations',
+  'invitations',
+  'profiles',
+  'organization_members',
+  'knowledge_documents',
 ]
 
 const migrationChecks = await Promise.all(
@@ -140,8 +152,22 @@ const missingMigrations = migrationChecks
 if (missingMigrations.length > 0) {
   console.error('❌ Database migrations are incomplete.')
   console.error('Missing or inaccessible tables:', missingMigrations.join(', '))
-  console.error('Complete the timestamped migrations 001–012 before creating the first user or organization.')
+  console.error('Complete migrations 001–016 before creating the first user or organization.')
   console.error('For an existing project with an empty migration history, follow docs/EXISTING_SUPABASE_ADOPTION.md.')
+  process.exit(1)
+}
+
+const { data: schemaVersion, error: schemaVersionError } = await adminClient
+  .from('magixa_schema_version')
+  .select('version')
+  .eq('version', '20261211000016')
+  .maybeSingle()
+
+if (schemaVersionError || !schemaVersion) {
+  console.error('❌ Database hardening migrations 001–016 are not fully installed.')
+  console.error('The private schema readiness marker from migration 016 is missing.')
+  console.error('Do not create users or organizations in a partially migrated database.')
+  console.error('For an existing project, follow docs/EXISTING_SUPABASE_ADOPTION.md.')
   process.exit(1)
 }
 
@@ -152,7 +178,7 @@ if (!invitationRpcError || !invitationRpcError.message.includes('unauthorized'))
   process.exit(1)
 }
 
-console.log('✅ Database migrations 001–012 detected')
+console.log('✅ Database migrations 001–016 detected; private readiness marker verified')
 console.log('')
 
 // Check if org already exists
