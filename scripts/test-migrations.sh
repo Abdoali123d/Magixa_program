@@ -49,8 +49,8 @@ SQL
 
 shopt -s nullglob
 migrations=(supabase/migrations/*.sql)
-if [[ "${#migrations[@]}" -ne 14 ]]; then
-  echo "Expected exactly 14 timestamped migrations; found ${#migrations[@]}." >&2
+if [[ "${#migrations[@]}" -ne 15 ]]; then
+  echo "Expected exactly 15 timestamped migrations; found ${#migrations[@]}." >&2
   printf '%s\n' "${migrations[@]}" >&2
   exit 1
 fi
@@ -76,4 +76,4 @@ echo "Running tenant isolation, function grant, approval, and automation smoke t
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/migration-smoke.sql
 bash scripts/test-team-invite-concurrency.sh
 
-echo "All 14 migrations applied and the database smoke tests passed, including concurrent team-seat reservation."
+echo "All 15 migrations applied and the database smoke tests passed, including concurrent team-seat reservation."
