@@ -20,6 +20,10 @@ The hosted `public` schema was inspected with table/column metadata only.
 - A deeper read-only catalog inspection found **eight additional tables with RLS enabled but zero policies**: `agent_executions`, `approval_decisions`, `contacts`, `integrations`, `knowledge_documents`, `organization_members`, `organizations`, and `profiles`. These tables are fail-closed for client roles, but client-facing flows that expect direct reads may be unavailable until the intended policies are adopted.
 - The `anon` and `authenticated` roles have broad table-level grants in the current project. RLS is therefore the essential row-access boundary: the five tables with RLS disabled are the immediate exposure concern; do not assume table grants alone protect them.
 - The current `get_user_org_id`, `get_user_role`, and `update_updated_at` functions have no fixed `search_path` in their live catalog configuration. Migration 002 is intended to harden the organization helpers; the timestamp trigger function also needs fixed-path verification before release.
+- The Supabase Security Advisor also reports that `get_user_org_id()` and `get_user_role(uuid)` are executable by `anon` as SECURITY DEFINER functions. Revoke anonymous/public execution while preserving only the authenticated execution required by the RLS policies, after validating the complete policy dependency graph.
+- Leaked-password protection is disabled in Supabase Auth and should be enabled before public onboarding.
+- The existing notifications policy triggers an RLS initialization-plan performance warning; replace repeated auth function calls with scalar subqueries when rebuilding the policy set.
+- The existing agents table has overlapping permissive SELECT policies; consolidate them after verifying the effective role matrix.
 - The database contains existing organization, profile, membership, agent, and knowledge-document records.
 
 ## Vercel environment inventory (2026-12-11)
