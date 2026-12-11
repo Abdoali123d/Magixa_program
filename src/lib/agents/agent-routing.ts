@@ -32,6 +32,18 @@ export function selectAgentSlug(message: string): string {
   return 'strategy'
 }
 
+export function requestsTaskCreation(message: string): boolean {
+  const value = normalize(message)
+  const arabicAction = /(?:انشئ|أنشئ|إنشاء|انشاء|اضف|أضف|اضيف|أضيف|إضافة|اضافة|اعمل|أعمل|اعملي|ضيف|سجل|سجّل|تعمل|تضيف)/
+  const arabicTask = /(?:مهمة|مهمه)/
+  const englishCreate = /\b(?:create|add|make)\b.{0,40}\btask\b|\btask\b.{0,40}\b(?:create|add)\b/i
+
+  return (
+    (arabicAction.test(value) && arabicTask.test(value)) ||
+    englishCreate.test(value)
+  )
+}
+
 export function canRunAgent(userRole: string, requiredRole: string): boolean {
   const ranks: Record<string, number> = { member: 1, admin: 2, owner: 3 }
   const actual = ranks[userRole] ?? 0
