@@ -356,4 +356,37 @@ COMMENT ON TABLE public.approval_action_executions IS
 COMMENT ON TABLE public.automation_task_effects IS
   'Idempotency map: one task effect per approved action.';
 
+-- Keep the QA RLS inventory aware of the new automation tables.
+CREATE OR REPLACE FUNCTION public.get_security_health()
+RETURNS TABLE(table_name TEXT, rls_enabled BOOLEAN, policy_count INTEGER)
+LANGUAGE SQL
+SECURITY DEFINER
+STABLE
+SET search_path = pg_catalog, public
+AS $function$
+  SELECT
+    expected.table_name::TEXT,
+    COALESCE(c.relrowsecurity, false) AS rls_enabled,
+    COUNT(p.polname)::INTEGER AS policy_count
+  FROM (VALUES
+    ('organizations'), ('profiles'), ('organization_members'), ('invitations'),
+    ('agents'), ('agent_executions'), ('agent_messages'), ('approval_requests'),
+    ('approval_decisions'), ('audit_logs'), ('leads'), ('customers'), ('contacts'),
+    ('sales_opportunities'), ('communication_records'), ('projects'), ('tasks'),
+    ('content_items'), ('financial_transactions'), ('knowledge_documents'),
+    ('integrations'), ('notifications'), ('system_settings'), ('marketing_campaigns'),
+    ('ai_usage_limits'), ('automation_runs'), ('automation_events'),
+    ('approval_action_executions'), ('automation_task_effects')
+  ) AS expected(table_name)
+  LEFT JOIN pg_class AS c
+    ON c.relname = expected.table_name
+   AND c.relnamespace = 'public'::REGnamespace
+  LEFT JOIN pg_policy AS p ON p.polrelid = c.oid
+  GROUP BY expected.table_name, c.relrowsecurity
+  ORDER BY expected.table_name;
+$function$;
+
+REVOKE ALL ON FUNCTION public.get_security_health() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_security_health() TO authenticated;
+
 COMMIT;
