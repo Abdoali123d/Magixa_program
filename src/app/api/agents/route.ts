@@ -49,7 +49,7 @@ export async function GET() {
 
   let historyQuery = admin
     .from('agent_executions')
-    .select('id,agent_id,initiated_by,status,input,error_message,started_at,completed_at')
+    .select('id,agent_id,initiated_by,status,input,error_message,tokens_used,started_at,completed_at')
     .eq('organization_id', organizationId)
     .order('started_at', { ascending: false })
     .limit(25)
