@@ -164,6 +164,7 @@ SELECT pg_catalog.set_config(
   false
 );
 SET ROLE authenticated;
+SET ROLE authenticated;
 DO $block$
 BEGIN
   BEGIN
@@ -189,6 +190,9 @@ SELECT pg_catalog.set_config(
 SET ROLE authenticated;
 SELECT organization_id, role
 FROM public.accept_organization_invitation(pg_catalog.current_setting('test.invitation_token'));
+RESET ROLE;
+
+-- Verify persisted state with the database test owner; invitation rows stay private.
 DO $block$
 DECLARE
   v_count INTEGER;
