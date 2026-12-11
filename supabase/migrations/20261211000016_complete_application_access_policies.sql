@@ -180,6 +180,13 @@ CREATE POLICY members_read_org_integrations
   ON public.integrations FOR SELECT
   USING (organization_id = public.get_user_org_id());
 DROP POLICY IF EXISTS admins_manage_org_integrations ON public.integrations;
+-- Team members may see connection status, but only admins may mutate records.
+-- Column grants above deliberately exclude metadata and credential fields.
+DROP POLICY IF EXISTS members_read_org_integration_status ON public.integrations;
+CREATE POLICY members_read_org_integration_status
+  ON public.integrations FOR SELECT
+  USING (organization_id = public.get_user_org_id());
+
 CREATE POLICY admins_manage_org_integrations
   ON public.integrations FOR ALL
   USING (
