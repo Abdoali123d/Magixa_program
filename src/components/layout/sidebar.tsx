@@ -7,7 +7,7 @@ import {
   LayoutDashboard, Bot, Users, UserSearch, TrendingUp,
   Megaphone, CalendarDays, FolderKanban, CheckSquare,
   Code2, ShieldCheck, Wallet, BookOpen, Bell, Plug,
-  BarChart3, Settings, UsersRound, Zap, ChevronLeft,
+  BarChart3, Settings, UsersRound, Zap, Workflow, ChevronLeft,
   ChevronRight, Sparkles
 } from 'lucide-react'
 import { useState } from 'react'
@@ -16,6 +16,7 @@ const navItems = [
   { label: 'نظرة عامة', labelEn: 'Overview', href: '/dashboard', icon: LayoutDashboard },
   { label: 'مركز الذكاء', labelEn: 'AI Command', href: '/ai-command', icon: Sparkles },
   { label: 'الوكلاء', labelEn: 'Agents', href: '/agents', icon: Bot },
+  { label: 'الأتمتة', labelEn: 'Automation', href: '/automation', icon: Workflow },
   { label: 'CRM', labelEn: 'CRM', href: '/crm', icon: Users },
   { label: 'بحث العملاء', labelEn: 'Leads Research', href: '/leads', icon: UserSearch },
   { label: 'المبيعات', labelEn: 'Sales', href: '/sales', icon: TrendingUp },
