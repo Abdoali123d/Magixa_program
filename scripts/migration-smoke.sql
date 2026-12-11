@@ -422,9 +422,19 @@ SELECT pg_catalog.set_config(
   false
 );
 SET ROLE authenticated;
-SELECT invitation_id AS smoke_capacity_invite_1
+SELECT invitation_id AS smoke_capacity_invite_1,
+       invitation_token AS smoke_capacity_token_1
 FROM public.create_team_invitation('seat-2@example.test', 'member')
 \gset
+SELECT 1 / CASE WHEN EXISTS (
+  SELECT 1 FROM public.invitations
+  WHERE email = 'seat-2@example.test'
+    AND token = pg_catalog.encode(
+      extensions.digest(pg_catalog.convert_to(:'smoke_capacity_token_1', 'UTF8'), 'sha256'),
+      'hex'
+    )
+    AND token <> :'smoke_capacity_token_1'
+) THEN 1 ELSE 0 END AS invitation_token_hash_at_rest;
 SELECT invitation_id AS smoke_capacity_invite_2
 FROM public.create_team_invitation('seat-3@example.test', 'member')
 \gset
