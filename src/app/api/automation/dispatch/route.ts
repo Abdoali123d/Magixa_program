@@ -5,6 +5,16 @@ import { runHourlyAutomation } from '@/lib/automation/engine'
 export const maxDuration = 240
 
 export const POST = handleSchedule(async (metadata) => {
+  // Preview deployments share the configured Supabase environment by default.
+  // Only the production deployment is allowed to run company automation.
+  if (process.env.VERCEL_ENV !== 'production') {
+    console.info('MAGIXA automation skipped outside production:', {
+      environment: process.env.VERCEL_ENV ?? 'local',
+      executionId: metadata.executionId,
+    })
+    return
+  }
+
   try {
     const summary = await runHourlyAutomation(metadata.executionId)
 
