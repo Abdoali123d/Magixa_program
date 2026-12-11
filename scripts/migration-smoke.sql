@@ -218,6 +218,7 @@ BEGIN
 END
 $block$;
 
+SET ROLE authenticated;
 DO $block$
 BEGIN
   BEGIN
