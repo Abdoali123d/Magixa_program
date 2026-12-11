@@ -73,6 +73,13 @@ VALUES (
   '00000000-0000-4000-8000-000000000001'
 );
 
+INSERT INTO public.knowledge_documents (
+  organization_id, title, content, is_confidential, created_by
+)
+VALUES
+  ('10000000-0000-4000-8000-000000000001', 'Shared knowledge', 'Visible to organization members.', false, '00000000-0000-4000-8000-000000000001'),
+  ('10000000-0000-4000-8000-000000000001', 'Confidential knowledge', 'Visible only to organization admins.', true, '00000000-0000-4000-8000-000000000001');
+
 -- Member must see only own/org-scoped operational records, never finance,
 -- invitations, system settings, agent prompts, or another member's transcript.
 SELECT pg_catalog.set_config(
@@ -102,6 +109,18 @@ BEGIN
 
   SELECT count(*) INTO v_count FROM public.system_settings;
   IF v_count <> 0 THEN RAISE EXCEPTION 'member_settings_access_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.knowledge_documents;
+  IF v_count <> 1 THEN RAISE EXCEPTION 'member_knowledge_visibility_failed: rows=%', v_count; END IF;
+
+  BEGIN
+    UPDATE public.knowledge_documents
+    SET is_confidential = true
+    WHERE title = 'Shared knowledge';
+    RAISE EXCEPTION 'member_promoted_shared_document_to_confidential';
+  EXCEPTION
+    WHEN insufficient_privilege THEN NULL;
+  END;
 
   SELECT count(*) INTO v_count FROM public.agents;
   IF v_count <> 0 THEN RAISE EXCEPTION 'member_agent_prompt_access_failed: rows=%', v_count; END IF;
@@ -141,6 +160,9 @@ BEGIN
 
   SELECT count(*) INTO v_count FROM public.system_settings;
   IF v_count <> 1 THEN RAISE EXCEPTION 'owner_settings_access_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.knowledge_documents;
+  IF v_count <> 2 THEN RAISE EXCEPTION 'owner_knowledge_admin_access_failed: rows=%', v_count; END IF;
 
   SELECT count(*) INTO v_count FROM public.automation_runs;
   IF v_count <> 0 THEN RAISE EXCEPTION 'unexpected_automation_seed_rows: rows=%', v_count; END IF;
