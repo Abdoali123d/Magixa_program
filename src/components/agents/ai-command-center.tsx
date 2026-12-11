@@ -12,6 +12,7 @@ interface Message {
   agent?: string
   timestamp: Date
   requiresApproval?: boolean
+  approvalRequestId?: string
   executionId?: string
   dataSources?: string[]
   status?: 'thinking' | 'done' | 'error'
@@ -96,6 +97,7 @@ export function AICommandCenter() {
                 agent: data.agent ?? 'MAGIXA Orchestrator',
                 status: 'done',
                 requiresApproval: data.requiresApproval,
+                approvalRequestId: data.approvalRequestId,
                 executionId: data.executionId,
                 dataSources: data.dataSources,
               }
@@ -172,9 +174,16 @@ export function AICommandCenter() {
                   )}
                 </div>
                 {message.requiresApproval && (
-                  <div className="flex items-center gap-1.5 text-xs text-yellow-400">
-                    <AlertCircle className="h-3.5 w-3.5" />
-                    هذا الإجراء يتطلب موافقة
+                  <div className="flex flex-col gap-1 text-xs text-yellow-400">
+                    <div className="flex items-center gap-1.5">
+                      <AlertCircle className="h-3.5 w-3.5" />
+                      تم تسجيل طلب موافقة؛ لم يتم تنفيذ المهمة بعد.
+                    </div>
+                    {message.approvalRequestId && (
+                      <a href="/approvals" className="text-cyan-400 underline underline-offset-2 hover:text-cyan-300">
+                        مراجعة طلب الموافقة {message.approvalRequestId.slice(0, 8)}
+                      </a>
+                    )}
                   </div>
                 )}
                 {message.executionId && (
@@ -246,7 +255,7 @@ export function AICommandCenter() {
             <span className="text-sm font-semibold text-slate-200">نطاق التنفيذ الحالي</span>
           </div>
           <p className="text-xs leading-relaxed text-slate-500">
-            المركز يشغّل الوكيل المتخصص ويقرأ عينات من بيانات المؤسسة حسب الصلاحية ويسجل التنفيذ. لا توجد حاليًا أدوات كتابة أو بحث ويب أو إرسال أو نشر متصلة.
+            الوكلاء يقرؤون بيانات المؤسسة حسب الصلاحية. وكيل إدارة المشاريع يستطيع تجهيز طلب موافقة على مهمة داخلية فقط؛ إنشاء المهمة لا يحدث إلا بعد موافقة المالك أو المدير. لا يوجد إرسال أو نشر خارجي.
           </p>
         </div>
       </div>
