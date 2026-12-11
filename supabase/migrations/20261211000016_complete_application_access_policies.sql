@@ -1,0 +1,135 @@
+-- MAGIXA AI — complete application table access policies.
+-- Closes invitation disclosure and restores the authenticated team/profile
+-- reads required by the app's organization resolver and team directory.
+BEGIN;
+
+-- The application reads membership rows to resolve the single organization.
+-- Membership changes remain RPC/service-role only.
+ALTER TABLE public.organization_members ENABLE ROW LEVEL SECURITY;
+REVOKE INSERT, UPDATE, DELETE ON public.organization_members FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.organization_members TO authenticated;
+DROP POLICY IF EXISTS members_read_org_memberships ON public.organization_members;
+CREATE POLICY members_read_org_memberships
+  ON public.organization_members FOR SELECT
+  USING (organization_id = public.get_user_org_id());
+
+-- Organization metadata is visible to its own members, never writable directly.
+ALTER TABLE public.organizations ENABLE ROW LEVEL SECURITY;
+REVOKE INSERT, UPDATE, DELETE ON public.organizations FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.organizations TO authenticated;
+DROP POLICY IF EXISTS members_read_own_organization ON public.organizations;
+CREATE POLICY members_read_own_organization
+  ON public.organizations FOR SELECT
+  USING (id = public.get_user_org_id());
+
+-- Team directory: a user may read their own profile and profiles of teammates.
+-- Profile edits are restricted to the authenticated user's non-sensitive fields.
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+REVOKE INSERT, DELETE ON public.profiles FROM PUBLIC, anon, authenticated;
+REVOKE UPDATE ON public.profiles FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.profiles TO authenticated;
+GRANT UPDATE (full_name, avatar_url, phone) ON public.profiles TO authenticated;
+DROP POLICY IF EXISTS users_read_self_or_teammate_profiles ON public.profiles;
+CREATE POLICY users_read_self_or_teammate_profiles
+  ON public.profiles FOR SELECT
+  USING (
+    id = auth.uid()
+    OR EXISTS (
+      SELECT 1
+      FROM public.organization_members AS teammate
+      WHERE teammate.user_id = profiles.id
+        AND teammate.organization_id = public.get_user_org_id()
+    )
+  );
+DROP POLICY IF EXISTS users_update_own_profile ON public.profiles;
+CREATE POLICY users_update_own_profile
+  ON public.profiles FOR UPDATE
+  USING (id = auth.uid())
+  WITH CHECK (id = auth.uid());
+
+-- CRM relationship tables must be tenant-isolated just like their parent rows.
+ALTER TABLE public.contacts ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.contacts TO authenticated;
+DROP POLICY IF EXISTS members_manage_org_contacts ON public.contacts;
+CREATE POLICY members_manage_org_contacts
+  ON public.contacts FOR ALL
+  USING (organization_id = public.get_user_org_id())
+  WITH CHECK (organization_id = public.get_user_org_id());
+
+ALTER TABLE public.sales_opportunities ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.sales_opportunities TO authenticated;
+DROP POLICY IF EXISTS members_manage_org_opportunities ON public.sales_opportunities;
+CREATE POLICY members_manage_org_opportunities
+  ON public.sales_opportunities FOR ALL
+  USING (organization_id = public.get_user_org_id())
+  WITH CHECK (organization_id = public.get_user_org_id());
+
+ALTER TABLE public.communication_records ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.communication_records TO authenticated;
+DROP POLICY IF EXISTS members_manage_org_communications ON public.communication_records;
+CREATE POLICY members_manage_org_communications
+  ON public.communication_records FOR ALL
+  USING (organization_id = public.get_user_org_id())
+  WITH CHECK (organization_id = public.get_user_org_id());
+
+-- Decisions are read-only to clients and visible only to organization admins.
+ALTER TABLE public.approval_decisions ENABLE ROW LEVEL SECURITY;
+REVOKE INSERT, UPDATE, DELETE ON public.approval_decisions FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.approval_decisions TO authenticated;
+DROP POLICY IF EXISTS admins_read_org_approval_decisions ON public.approval_decisions;
+CREATE POLICY admins_read_org_approval_decisions
+  ON public.approval_decisions FOR SELECT
+  USING (
+    EXISTS (
+      SELECT 1
+      FROM public.approval_requests AS ar
+      WHERE ar.id = approval_decisions.approval_request_id
+        AND ar.organization_id = public.get_user_org_id()
+        AND public.get_user_role(ar.organization_id) IN ('owner', 'admin')
+    )
+  );
+
+-- Integration records may contain encrypted provider credentials. Admin-only.
+ALTER TABLE public.integrations ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.integrations TO authenticated;
+DROP POLICY IF EXISTS admins_manage_org_integrations ON public.integrations;
+CREATE POLICY admins_manage_org_integrations
+  ON public.integrations FOR ALL
+  USING (
+    organization_id = public.get_user_org_id()
+    AND public.get_user_role(organization_id) IN ('owner', 'admin')
+  )
+  WITH CHECK (
+    organization_id = public.get_user_org_id()
+    AND public.get_user_role(organization_id) IN ('owner', 'admin')
+  );
+
+-- Invitation tokens are private. Members must never be able to enumerate
+-- invitations or read bearer tokens; only owners/admins may list invite metadata.
+ALTER TABLE public.invitations ENABLE ROW LEVEL SECURITY;
+REVOKE INSERT, UPDATE, DELETE ON public.invitations FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.invitations TO authenticated;
+DROP POLICY IF EXISTS admins_read_org_invitations ON public.invitations;
+CREATE POLICY admins_read_org_invitations
+  ON public.invitations FOR SELECT
+  USING (
+    organization_id = public.get_user_org_id()
+    AND public.get_user_role(organization_id) IN ('owner', 'admin')
+  );
+
+-- Settings can include operational secrets and are admin-only.
+ALTER TABLE public.system_settings ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.system_settings TO authenticated;
+DROP POLICY IF EXISTS admins_manage_org_system_settings ON public.system_settings;
+CREATE POLICY admins_manage_org_system_settings
+  ON public.system_settings FOR ALL
+  USING (
+    organization_id = public.get_user_org_id()
+    AND public.get_user_role(organization_id) IN ('owner', 'admin')
+  )
+  WITH CHECK (
+    organization_id = public.get_user_org_id()
+    AND public.get_user_role(organization_id) IN ('owner', 'admin')
+  );
+
+COMMIT;
