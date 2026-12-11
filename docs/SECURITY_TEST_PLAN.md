@@ -2,20 +2,24 @@
 
 This plan is separate from migration execution. Do not run the hardening migration against production until every test below passes in a disposable Supabase project.
 
-## Known design decision: users with multiple organization memberships
+## Accepted design decision: single organization per account
 
-The current application helper `resolveOrgId()` and SQL helper `get_user_org_id()` select the earliest membership by `joined_at`, with `id` as a deterministic tie-breaker. There is no explicit active-organization argument in these helpers. This means a user who belongs to multiple organizations is scoped to the earliest membership; it does not provide organization switching.
+MAGIXA AI is multi-tenant: each organization has isolated business data. For this release, each authenticated user account belongs to exactly one organization. Active organization switching is not supported until a validated organization context is implemented across every server API, dashboard flow, and RLS policy.
 
-Before production, explicitly choose one model:
-- **Single-organization accounts:** enforce and test that a user cannot hold memberships in multiple organizations.
-- **Multi-organization accounts:** implement authenticated active-organization selection, validate it against `organization_members` on every request, and pass that validated organization context consistently into application queries and RLS policies. Never trust a client-supplied organization ID without checking membership.
+Migration `20261211000014_single_org_account_model.sql` checks for existing multi-organization memberships and aborts without changing data if any are found, then enforces uniqueness on `organization_members.user_id`. The current hosted project inspection found one membership row for one user and no duplicate memberships.
 
-Add a test user who belongs to both Org A and Org B. Verify the chosen model explicitly.
+Required tests:
+- A user cannot be inserted as a member of a second organization.
+- Distinct users in Org A and Org B remain isolated.
+- An invited user can accept one invitation exactly once.
+- An already-member user cannot create a second membership through invitation acceptance.
+
+Do not remove the unique index until a separately reviewed multi-organization implementation passes the active-org and cross-tenant test matrix.
 
 ## Preconditions
 
 1. Create a disposable Supabase project with the same Postgres/Supabase major versions as production.
-2. Apply `20261208215956_initial_schema.sql`, then `20261211000002_security_hardening.sql`, `20261211000003_tenant_integrity_and_notification_grants.sql`, `20261211000004_application_table_policies.sql`, `20261211000005_lock_approval_writes_to_rpc.sql`, `20261211000006_restrict_agent_prompt_visibility.sql`, `20261211000007_marketing_campaigns.sql`, `20261211000008_ai_usage_quotas.sql`, `20261211000009_seed_specialist_agents.sql`, `20261211000010_agent_history_privacy_and_helper_grants.sql`, `20261211000011_automation_engine_and_approved_task_execution.sql`, `20261211000012_team_invitation_acceptance.sql`, and finally `20261211000013_atomic_team_seat_reservations.sql`.
+2. Apply `20261208215956_initial_schema.sql`, then `20261211000002_security_hardening.sql`, `20261211000003_tenant_integrity_and_notification_grants.sql`, `20261211000004_application_table_policies.sql`, `20261211000005_lock_approval_writes_to_rpc.sql`, `20261211000006_restrict_agent_prompt_visibility.sql`, `20261211000007_marketing_campaigns.sql`, `20261211000008_ai_usage_quotas.sql`, `20261211000009_seed_specialist_agents.sql`, `20261211000010_agent_history_privacy_and_helper_grants.sql`, `20261211000011_automation_engine_and_approved_task_execution.sql`, `20261211000012_team_invitation_acceptance.sql`, then `20261211000013_atomic_team_seat_reservations.sql`, and finally `20261211000014_single_org_account_model.sql`.
 3. Create two test organizations (Org A and Org B).
 4. Create four authenticated users: A-owner (owner of Org A), A-member (member of Org A), B-owner (owner of Org B), and invited-user (not yet a member of either organization).
 5. Ensure the first three users have matching `public.profiles` and `public.organization_members` rows. Create a `public.profiles` row for invited-user but do not create a membership before the invitation-acceptance test.
