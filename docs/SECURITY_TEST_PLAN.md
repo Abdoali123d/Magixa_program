@@ -15,7 +15,7 @@ Add a test user who belongs to both Org A and Org B. Verify the chosen model exp
 ## Preconditions
 
 1. Create a disposable Supabase project with the same Postgres/Supabase major versions as production.
-2. Apply `001_initial_schema.sql`, then `002_security_hardening.sql`, `003_tenant_integrity_and_notification_grants.sql`, `004_application_table_policies.sql`, `005_lock_approval_writes_to_rpc.sql`, `006_restrict_agent_prompt_visibility.sql`, `007_marketing_campaigns.sql`, `008_ai_usage_quotas.sql`, `009_seed_specialist_agents.sql`, `010_agent_history_privacy_and_helper_grants.sql`, and finally `011_automation_engine_and_approved_task_execution.sql`.
+2. Apply `20261208215956_initial_schema.sql`, then `20261211000002_security_hardening.sql`, `20261211000003_tenant_integrity_and_notification_grants.sql`, `20261211000004_application_table_policies.sql`, `20261211000005_lock_approval_writes_to_rpc.sql`, `20261211000006_restrict_agent_prompt_visibility.sql`, `20261211000007_marketing_campaigns.sql`, `20261211000008_ai_usage_quotas.sql`, `20261211000009_seed_specialist_agents.sql`, `20261211000010_agent_history_privacy_and_helper_grants.sql`, and finally `20261211000011_automation_engine_and_approved_task_execution.sql`.
 3. Create two test organizations (Org A and Org B).
 4. Create three authenticated users: A-owner (owner of Org A), A-member (member of Org A), and B-owner (owner of Org B).
 5. Ensure each user has a matching `public.profiles` row and `public.organization_members` row.
