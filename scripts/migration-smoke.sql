@@ -638,13 +638,13 @@ WITH payload AS (
     )
   ) AS value
 )
-SELECT pg_catalog.set_config(
-  'test.member_proposal_id', :'smoke_member_proposal_id', false);
-SELECT pg_catalog.set_config(
-  'test.member_proposal_parameters_hash',
-  pg_catalog.encode(public.digest(payload.value::text, 'sha256'), 'hex'),
-  false
-)
+SELECT
+  pg_catalog.set_config('test.member_proposal_id', :'smoke_member_proposal_id', false),
+  pg_catalog.set_config(
+    'test.member_proposal_parameters_hash',
+    pg_catalog.encode(public.digest(payload.value::text, 'sha256'), 'hex'),
+    false
+  )
 FROM payload;
 
 SELECT pg_catalog.set_config(
