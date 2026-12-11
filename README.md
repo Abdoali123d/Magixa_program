@@ -61,6 +61,9 @@ npm run dev
 14. `supabase/migrations/20261211000014_single_org_account_model.sql` — فرض نموذج حساب واحد لكل مؤسسة، مع إيقاف آمن إذا وُجدت عضويات متعددة.
 15. `supabase/migrations/20261211000015_knowledge_document_policies.sql` — تفعيل صلاحيات مستندات المعرفة مع حصر المستندات السرية على المالك/المدير.
 16. `supabase/migrations/20261211000016_complete_application_access_policies.sql` — استكمال سياسات الوصول لملفات الفريق والملفات الشخصية وCRM والموافقات والإشعارات والتكاملات والإعدادات، ثم تسجيل علامة جاهزية خاصة بالخادم لا يقرأها إلا service role.
+17. `supabase/migrations/20261211000017_seed_agents_for_new_organizations.sql` — تجهيز الوكلاء المتخصصين تلقائيًا لكل مؤسسة جديدة، مع عدم تكرار الوكلاء الموجودين.
+18. `supabase/migrations/20261211000018_restrict_security_health_rpc.sql` — منع المستخدم المجهول من استدعاء تقرير حالة الأمان.
+19. `supabase/migrations/20261211000019_hash_invitation_tokens_at_rest.sql` — تخزين بصمة SHA-256 لدعوات الفريق بدل التوكن الخام، مع إرجاع الرابط الخام مرة واحدة والتحقق من البريد عند القبول.
 
 وجود ملف migration في المستودع لا يعني أنه طُبّق على قاعدة البيانات. لا تطبّق التغييرات على الإنتاج قبل النسخ الاحتياطي واجتياز `docs/SECURITY_TEST_PLAN.md` على قاعدة اختبار منفصلة.
 
