@@ -21,6 +21,8 @@ const ROLE_CFG = {
 
 export function TeamView() {
   const [members, setMembers] = useState<Member[]>([])
+  const [canManage, setCanManage] = useState(false)
+  const [pendingInvitations, setPendingInvitations] = useState(0)
   const [loading, setLoading] = useState(true)
   const [showInviteModal, setShowInviteModal] = useState(false)
 
@@ -30,6 +32,8 @@ export function TeamView() {
       if (res.ok) {
         const d = await res.json()
         setMembers(d.members ?? [])
+        setCanManage(d.canManage === true)
+        setPendingInvitations(Number.isInteger(d.pendingInvitations) ? d.pendingInvitations : 0)
       }
     } finally {
       setLoading(false)
@@ -43,11 +47,13 @@ export function TeamView() {
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-slate-100">الفريق</h2>
-          <p className="text-sm text-slate-500">{members.length} من 4 أعضاء حد MAGIXA الحالي</p>
+          <p className="text-sm text-slate-500">{canManage ? `${members.length} أعضاء + ${pendingInvitations} دعوات معلقة` : `${members.length} أعضاء`} من 4 مقاعد للفريق</p>
         </div>
-        <Button size="sm" onClick={() => setShowInviteModal(true)}>
-          <Plus className="h-4 w-4" /> دعوة عضو
-        </Button>
+        {canManage && (
+          <Button size="sm" onClick={() => setShowInviteModal(true)}>
+            <Plus className="h-4 w-4" /> دعوة عضو
+          </Button>
+        )}
       </div>
 
       {loading ? (
@@ -127,7 +133,7 @@ export function TeamView() {
         </div>
       </div>
 
-      {showInviteModal && (
+      {showInviteModal && canManage && (
         <InviteModal onClose={() => setShowInviteModal(false)} onSent={load} />
       )}
     </div>
