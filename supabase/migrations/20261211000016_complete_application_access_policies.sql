@@ -141,12 +141,14 @@ REVOKE INSERT, UPDATE, DELETE ON public.notifications FROM PUBLIC, anon, authent
 GRANT SELECT ON public.notifications TO authenticated;
 GRANT UPDATE (is_read) ON public.notifications TO authenticated;
 
--- Decisions are read-only to clients and visible only to organization admins.
+-- Decisions are read-only to clients. Requesters see their own decisions;
+-- owners/admins retain organization-wide oversight.
 ALTER TABLE public.approval_decisions ENABLE ROW LEVEL SECURITY;
 REVOKE INSERT, UPDATE, DELETE ON public.approval_decisions FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.approval_decisions TO authenticated;
 DROP POLICY IF EXISTS admins_read_org_approval_decisions ON public.approval_decisions;
-CREATE POLICY admins_read_org_approval_decisions
+DROP POLICY IF EXISTS requesters_or_admins_read_approval_decisions ON public.approval_decisions;
+CREATE POLICY requesters_or_admins_read_approval_decisions
   ON public.approval_decisions FOR SELECT
   USING (
     EXISTS (
@@ -154,7 +156,10 @@ CREATE POLICY admins_read_org_approval_decisions
       FROM public.approval_requests AS ar
       WHERE ar.id = approval_decisions.approval_request_id
         AND ar.organization_id = public.get_user_org_id()
-        AND public.get_user_role(ar.organization_id) IN ('owner', 'admin')
+        AND (
+          ar.initiated_by = auth.uid()
+          OR public.get_user_role(ar.organization_id) IN ('owner', 'admin')
+        )
     )
   );
 
