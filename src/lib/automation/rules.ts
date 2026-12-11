@@ -17,6 +17,16 @@ export interface FollowUpLead {
   deleted_at?: string | null
 }
 
+export function getLeadFollowUpCutoff(now: Date, staleAfterHours = 72): Date {
+  if (!Number.isFinite(now.getTime())) {
+    throw new RangeError('now must be a valid date')
+  }
+  if (!Number.isFinite(staleAfterHours) || staleAfterHours <= 0) {
+    throw new RangeError('staleAfterHours must be a positive finite number')
+  }
+  return new Date(now.getTime() - staleAfterHours * 60 * 60 * 1000)
+}
+
 export function isLeadFollowUpCandidate(
   lead: FollowUpLead,
   cutoff: Date
