@@ -450,6 +450,8 @@ RESET ROLE;
 -- The current account model permits one organization membership per user.
 -- A second membership must fail without altering the existing membership.
 DO $block$
+DECLARE
+  v_constraint_name TEXT;
 BEGIN
   BEGIN
     INSERT INTO public.organization_members (organization_id, user_id, role)
@@ -460,7 +462,8 @@ BEGIN
     );
   EXCEPTION
     WHEN unique_violation THEN
-      IF CONSTRAINT_NAME = 'organization_members_one_org_per_user_idx' THEN
+      GET STACKED DIAGNOSTICS v_constraint_name = CONSTRAINT_NAME;
+      IF v_constraint_name = 'organization_members_one_org_per_user_idx' THEN
         RETURN;
       END IF;
       RAISE;
