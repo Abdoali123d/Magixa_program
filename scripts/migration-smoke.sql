@@ -446,3 +446,26 @@ SELECT public.claim_automation_event(
   'smoke-lease-event'
 ) IS NULL AS duplicate_lease_rejected;
 RESET ROLE;
+
+-- The current account model permits one organization membership per user.
+-- A second membership must fail without altering the existing membership.
+DO $block$
+BEGIN
+  BEGIN
+    INSERT INTO public.organization_members (organization_id, user_id, role)
+    VALUES (
+      '10000000-0000-4000-8000-000000000002',
+      '00000000-0000-4000-8000-000000000002',
+      'member'
+    );
+  EXCEPTION
+    WHEN unique_violation THEN
+      IF CONSTRAINT_NAME = 'organization_members_one_org_per_user_idx' THEN
+        RETURN;
+      END IF;
+      RAISE;
+  END;
+  RAISE EXCEPTION 'second_organization_membership_should_fail';
+END
+$block$;
+
