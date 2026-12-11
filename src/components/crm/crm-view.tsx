@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Plus, Search, Users, TrendingUp, UserCheck, AlertCircle } from 'lucide-react'
+import { Plus, Search, Users, TrendingUp, UserCheck, AlertCircle, Edit2, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { StatCard } from '@/components/ui/stat-card'
 import type { Lead } from '@/types'
@@ -29,6 +29,9 @@ export function CRMView() {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [showAddModal, setShowAddModal] = useState(false)
+  const [editingLead, setEditingLead] = useState<Lead | null>(null)
+  const [archivingLead, setArchivingLead] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
 
   useEffect(() => {
     loadLeads()
@@ -43,6 +46,24 @@ export function CRMView() {
       }
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function archiveLead(lead: Lead) {
+    if (!confirm(`هل تريد أرشفة العميل المحتمل "${lead.business_name}"؟`)) return
+    setArchivingLead(lead.id)
+    setActionError(null)
+    try {
+      const response = await fetch(`/api/crm/leads/${lead.id}`, { method: 'DELETE' })
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}))
+        throw new Error(payload.error ?? 'تعذر أرشفة العميل المحتمل')
+      }
+      await loadLeads()
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : 'تعذر أرشفة العميل المحتمل')
+    } finally {
+      setArchivingLead(null)
     }
   }
 
@@ -92,11 +113,15 @@ export function CRMView() {
             <option key={k} value={k}>{v}</option>
           ))}
         </select>
-        <Button size="sm" onClick={() => setShowAddModal(true)}>
+        <Button size="sm" onClick={() => { setEditingLead(null); setShowAddModal(true) }}>
           <Plus className="h-4 w-4" />
           إضافة عميل
         </Button>
       </div>
+
+      {actionError && (
+        <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">{actionError}</div>
+      )}
 
       {/* Table */}
       <div className="rounded-xl border border-slate-800 overflow-hidden">
@@ -109,12 +134,13 @@ export function CRMView() {
               <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">الحالة</th>
               <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider hidden lg:table-cell">الخدمة المقترحة</th>
               <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider hidden md:table-cell">التاريخ</th>
+              <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">إجراءات</th>
             </tr>
           </thead>
           <tbody>
             {loading && (
               <tr>
-                <td colSpan={6} className="px-4 py-12 text-center text-slate-500 text-sm">
+                <td colSpan={7} className="px-4 py-12 text-center text-slate-500 text-sm">
                   جارٍ التحميل...
                 </td>
               </tr>
@@ -133,7 +159,7 @@ export function CRMView() {
             {filtered.map((lead) => (
               <tr
                 key={lead.id}
-                className="border-b border-slate-800/50 hover:bg-slate-900/30 transition-colors cursor-pointer"
+                className="border-b border-slate-800/50 hover:bg-slate-900/30 transition-colors"
               >
                 <td className="px-4 py-3">
                   <div>
@@ -160,6 +186,16 @@ export function CRMView() {
                 <td className="px-4 py-3 hidden md:table-cell text-slate-600 text-xs">
                   {formatDate(lead.created_at)}
                 </td>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-1">
+                    <button type="button" aria-label={`تعديل ${lead.business_name}`} onClick={() => { setEditingLead(lead); setShowAddModal(true) }} className="rounded p-1.5 text-slate-500 hover:bg-slate-800 hover:text-cyan-300">
+                      <Edit2 className="h-3.5 w-3.5" />
+                    </button>
+                    <button type="button" aria-label={`أرشفة ${lead.business_name}`} onClick={() => void archiveLead(lead)} disabled={archivingLead === lead.id} className="rounded p-1.5 text-slate-500 hover:bg-red-500/10 hover:text-red-300 disabled:opacity-40">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -169,23 +205,30 @@ export function CRMView() {
       {/* Add Lead Modal */}
       {showAddModal && (
         <AddLeadModal
-          onClose={() => setShowAddModal(false)}
-          onSaved={() => { setShowAddModal(false); loadLeads() }}
+          initialData={editingLead ?? undefined}
+          onClose={() => { setShowAddModal(false); setEditingLead(null) }}
+          onSaved={() => { setShowAddModal(false); setEditingLead(null); loadLeads() }}
         />
       )}
     </div>
   )
 }
 
-function AddLeadModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+function AddLeadModal({ onClose, onSaved, initialData }: {
+  onClose: () => void
+  onSaved: () => void
+  initialData?: Lead
+}) {
+  const isEdit = Boolean(initialData?.id)
   const [form, setForm] = useState({
-    business_name: '',
-    business_category: '',
-    location: '',
-    website: '',
-    phone: '',
-    suggested_service: '',
-    notes: '',
+    business_name: initialData?.business_name ?? '',
+    business_category: initialData?.business_category ?? '',
+    location: initialData?.location ?? '',
+    website: initialData?.website ?? '',
+    phone: initialData?.phone ?? '',
+    suggested_service: initialData?.suggested_service ?? '',
+    notes: initialData?.notes ?? '',
+    status: initialData?.status ?? 'NEW',
   })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -197,8 +240,8 @@ function AddLeadModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
     setError(null)
 
     try {
-      const res = await fetch('/api/crm/leads', {
-        method: 'POST',
+      const res = await fetch(isEdit ? `/api/crm/leads/${initialData?.id}` : '/api/crm/leads', {
+        method: isEdit ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       })
@@ -218,7 +261,7 @@ function AddLeadModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
       <div className="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl animate-fade-in">
         <div className="flex items-center justify-between p-5 border-b border-slate-800">
-          <h2 className="text-base font-semibold text-slate-100">إضافة عميل محتمل</h2>
+          <h2 className="text-base font-semibold text-slate-100">{isEdit ? 'تعديل العميل المحتمل' : 'إضافة عميل محتمل'}</h2>
           <button onClick={onClose} className="text-slate-500 hover:text-slate-200 transition-colors text-xl leading-none">&times;</button>
         </div>
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
@@ -274,6 +317,17 @@ function AddLeadModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
                 placeholder="01xxxxxxxxx"
               />
             </div>
+            {isEdit && (
+              <div className="col-span-2">
+                <label className="text-sm font-medium text-slate-300 block mb-1.5">حالة العميل</label>
+                <select value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}
+                  className="h-9 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 text-sm text-slate-100 focus:border-cyan-500 focus:outline-none">
+                  {Object.entries(LEAD_STATUS_LABELS).map(([key, label]) => (
+                    <option key={key} value={key}>{label}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="col-span-2">
               <label className="text-sm font-medium text-slate-300 block mb-1.5">الخدمة المقترحة</label>
               <input
@@ -295,7 +349,7 @@ function AddLeadModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
             </div>
           </div>
           <div className="flex gap-3 pt-2">
-            <Button type="submit" loading={loading} className="flex-1">حفظ</Button>
+            <Button type="submit" loading={loading} className="flex-1">{isEdit ? 'حفظ التعديلات' : 'حفظ'}</Button>
             <Button type="button" variant="secondary" onClick={onClose}>إلغاء</Button>
           </div>
         </form>
