@@ -49,6 +49,23 @@ VALUES
   ('10000000-0000-4000-8000-000000000001', 'Org A lead', 'CONTACTED', '00000000-0000-4000-8000-000000000001'),
   ('10000000-0000-4000-8000-000000000002', 'Org B secret lead', 'CONTACTED', '00000000-0000-4000-8000-000000000003');
 
+INSERT INTO public.contacts (organization_id, lead_id, full_name)
+VALUES
+  ('10000000-0000-4000-8000-000000000001', (SELECT id FROM public.leads WHERE business_name = 'Org A lead'), 'Org A contact'),
+  ('10000000-0000-4000-8000-000000000002', (SELECT id FROM public.leads WHERE business_name = 'Org B secret lead'), 'Org B contact');
+
+INSERT INTO public.sales_opportunities (organization_id, lead_id, title)
+VALUES
+  ('10000000-0000-4000-8000-000000000001', (SELECT id FROM public.leads WHERE business_name = 'Org A lead'), 'Org A opportunity'),
+  ('10000000-0000-4000-8000-000000000002', (SELECT id FROM public.leads WHERE business_name = 'Org B secret lead'), 'Org B opportunity');
+
+INSERT INTO public.communication_records (
+  organization_id, lead_id, channel, direction, summary, recorded_by
+)
+VALUES
+  ('10000000-0000-4000-8000-000000000001', (SELECT id FROM public.leads WHERE business_name = 'Org A lead'), 'email', 'outbound', 'Org A communication', '00000000-0000-4000-8000-000000000001'),
+  ('10000000-0000-4000-8000-000000000002', (SELECT id FROM public.leads WHERE business_name = 'Org B secret lead'), 'email', 'outbound', 'Org B communication', '00000000-0000-4000-8000-000000000003');
+
 INSERT INTO public.financial_transactions (
   organization_id, type, amount_egp, category, description, transaction_date, recorded_by
 )
@@ -108,10 +125,31 @@ BEGIN
   IF v_count <> 0 THEN RAISE EXCEPTION 'member_invitation_access_failed: rows=%', v_count; END IF;
 
   SELECT count(*) INTO v_count FROM public.system_settings;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'member_system_settings_access_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.system_settings;
   IF v_count <> 0 THEN RAISE EXCEPTION 'member_settings_access_failed: rows=%', v_count; END IF;
 
   SELECT count(*) INTO v_count FROM public.knowledge_documents;
   IF v_count <> 1 THEN RAISE EXCEPTION 'member_knowledge_visibility_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.organization_members;
+  IF v_count <> 2 THEN RAISE EXCEPTION 'member_directory_membership_visibility_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.organizations;
+  IF v_count <> 1 THEN RAISE EXCEPTION 'member_organization_visibility_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.profiles;
+  IF v_count <> 2 THEN RAISE EXCEPTION 'member_team_profile_visibility_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.contacts;
+  IF v_count <> 1 THEN RAISE EXCEPTION 'member_contact_tenant_isolation_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.sales_opportunities;
+  IF v_count <> 1 THEN RAISE EXCEPTION 'member_opportunity_tenant_isolation_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.communication_records;
+  IF v_count <> 1 THEN RAISE EXCEPTION 'member_communication_tenant_isolation_failed: rows=%', v_count; END IF;
 
   BEGIN
     UPDATE public.knowledge_documents
@@ -163,6 +201,18 @@ BEGIN
 
   SELECT count(*) INTO v_count FROM public.knowledge_documents;
   IF v_count <> 2 THEN RAISE EXCEPTION 'owner_knowledge_admin_access_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.organization_members;
+  IF v_count <> 2 THEN RAISE EXCEPTION 'owner_directory_membership_visibility_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.organizations;
+  IF v_count <> 1 THEN RAISE EXCEPTION 'owner_organization_visibility_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.profiles;
+  IF v_count <> 2 THEN RAISE EXCEPTION 'owner_team_profile_visibility_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.invitations;
+  IF v_count <> 1 THEN RAISE EXCEPTION 'owner_invitation_visibility_failed: rows=%', v_count; END IF;
 
   SELECT count(*) INTO v_count FROM public.automation_runs;
   IF v_count <> 0 THEN RAISE EXCEPTION 'unexpected_automation_seed_rows: rows=%', v_count; END IF;
