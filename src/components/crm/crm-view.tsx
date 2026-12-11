@@ -320,7 +320,7 @@ function AddLeadModal({ onClose, onSaved, initialData }: {
             {isEdit && (
               <div className="col-span-2">
                 <label className="text-sm font-medium text-slate-300 block mb-1.5">حالة العميل</label>
-                <select value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}
+                <select value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value as Lead['status'] }))}
                   className="h-9 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 text-sm text-slate-100 focus:border-cyan-500 focus:outline-none">
                   {Object.entries(LEAD_STATUS_LABELS).map(([key, label]) => (
                     <option key={key} value={key}>{label}</option>
