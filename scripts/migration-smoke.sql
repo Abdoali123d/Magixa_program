@@ -430,6 +430,9 @@ SELECT invitation_id AS smoke_capacity_invite_1,
        invitation_token AS smoke_capacity_token_1
 FROM public.create_team_invitation('seat-2@example.test', 'member')
 \gset
+-- Inspect the stored digest as the database test owner. The authenticated
+-- role intentionally cannot read invitation rows directly (RLS boundary).
+RESET ROLE;
 SET search_path TO public, extensions;
 SELECT 1 / CASE WHEN EXISTS (
   SELECT 1 FROM public.invitations
@@ -440,6 +443,7 @@ SELECT 1 / CASE WHEN EXISTS (
     )
     AND token <> :'smoke_capacity_token_1'
 ) THEN 1 ELSE 0 END AS invitation_token_hash_at_rest;
+SET ROLE authenticated;
 SELECT invitation_id AS smoke_capacity_invite_2
 FROM public.create_team_invitation('seat-3@example.test', 'member')
 \gset
