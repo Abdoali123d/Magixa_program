@@ -158,3 +158,39 @@ This marker is a repository migration-chain completion signal, not proof that th
 - The server-only `SUPABASE_SERVICE_ROLE_KEY` is not configured for Preview. Do not copy the Production service-role key into Preview; configure a separately scoped test-only secret through the Vercel dashboard after retrieving it securely from the test project's dashboard, or refactor any remaining privileged route to use a narrowly scoped server-side RPC.
 - Migration 016's private `magixa_schema_version` row is an **application setup/readiness marker for the base access-policy foundation through 016**, which the first-admin setup script checks. It is not a latest-migration counter. Migrations 017–019 add post-foundation provisioning and security hardening; they are still part of the complete ordered chain and must be present before release.
 - Current CI green and Preview build-ready status do not waive the live production blockers above. Production still requires a verified restorable backup, full schema-baseline comparison, migration-history reconciliation, dry-run, security remediation, credential rotation, and explicit release approval.
+
+
+## Full baseline 001 catalog comparison (read-only, 2026-12-11)
+
+A deeper comparison was completed between the checked-in `20261208215956_initial_schema.sql` and the live Production `public` catalog. This was diagnostic only; **no Production database writes were made**.
+
+| Baseline object | Live result |
+|---|---|
+| Public tables | 23 expected / 23 present |
+| Columns | 270 expected / 270 present; names, order, types, and nullability match |
+| Numeric precision | All four `numeric(12,2)` business-money columns match precision and scale |
+| Enum types | All 12 present; every enum label and order matches |
+| Primary keys | 23 / 23 |
+| Foreign keys | 58 / 58; source/target columns and delete actions match |
+| Unique constraints | 6 / 6 |
+| Check constraints | 11 / 11 |
+| Baseline indexes | 18 / 18; names, tables, indexed columns, and partial predicates match |
+| Baseline timestamp triggers | 8 / 8; names and target tables match |
+| Baseline RLS-enabled tables | Same 18 tables |
+| Baseline RLS policies | Same 12 policy names, tables, and commands; USING/WITH CHECK expressions match after normalizing PostgreSQL's equivalent `IN` → `= ANY(...)` rendering |
+| Baseline helper functions | All 3 present; definitions match the baseline function bodies |
+| `pgcrypto` | Installed in `extensions` schema (version 1.3) |
+
+Two default expressions differ only in PostgreSQL's equivalent textual rendering: invitation expiry uses `INTERVAL '7 days'` versus `'7 days'::interval`, and empty `allowed_tools` uses `'{}'` versus `'{}'::text[]`. The semantic defaults match. No missing or additional baseline column, enum, primary key, foreign key, unique constraint, check constraint, baseline index, trigger, or base policy was found.
+
+This evidence is strong enough to conclude that the live Production catalog is structurally consistent with baseline migration 001. It does **not** mean that migrations 002–019 are installed or that Production is secure: the RLS-disabled tables and the no-policy tables listed above are the legacy 001 access state, while the later hardening migrations have not been adopted. The migration-history relation is still absent.
+
+### Baseline adoption decision
+
+- **Schema comparison: PASS.** The baseline comparison above found no material structural drift.
+- **Backup/restore gate: NOT PASSED.** No verified restorable Production backup has been obtained in this workflow.
+- **Migration-history reconciliation: NOT PERFORMED.** Do not run `supabase migration repair` until a restorable backup is available, then have the baseline decision reviewed against the actual backup and the exact project target.
+- **Migrations 002–019: NOT APPLIED TO PRODUCTION.** They still require a production-specific dry-run, review of data-dependent guards, and a controlled release window after backup and credentials have been rotated.
+- **No Production DDL or application data was changed during this catalog comparison.**
+
+The baseline comparison is a read-only catalog check, not a backup, restore test, migration ledger repair, or authorization test. The separate owner/admin/member runtime matrix in `docs/SECURITY_TEST_PLAN.md` remains required after the hardening migrations are applied to a disposable copy and again before Production release.
