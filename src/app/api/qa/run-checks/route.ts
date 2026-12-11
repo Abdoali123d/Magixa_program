@@ -161,6 +161,22 @@ export async function POST() {
       : 'NEXT_PUBLIC_SUPABASE_URL غير مضبوط أو غير آمن.',
   })
 
+  checks.config.push({
+    name: 'Supabase publishable / anon key',
+    status: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ? 'pass' : 'fail',
+    detail: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+      ? 'مفتاح العميل موجود؛ لا يتم عرض قيمته في تقرير الفحص.'
+      : 'NEXT_PUBLIC_SUPABASE_ANON_KEY غير مضبوط في بيئة النشر.',
+  })
+
+  checks.config.push({
+    name: 'Supabase server-side execution key',
+    status: process.env.SUPABASE_SERVICE_ROLE_KEY ? 'pass' : 'warn',
+    detail: process.env.SUPABASE_SERVICE_ROLE_KEY
+      ? 'مفتاح الخادم موجود؛ يجب أن يبقى في بيئة الخادم فقط.'
+      : 'SUPABASE_SERVICE_ROLE_KEY غير مضبوط؛ ميزات سجل الوكلاء وتنفيذ الإجراءات المميزة ستعيد 503.',
+  })
+
   const categories = [
     { title: 'المصادقة والجلسات', iconName: 'lock', color: 'text-cyan-400', checks: checks.auth },
     { title: 'قاعدة البيانات والحماية', iconName: 'database', color: 'text-violet-400', checks: checks.db },
