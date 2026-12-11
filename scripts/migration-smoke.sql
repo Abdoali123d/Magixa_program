@@ -156,7 +156,7 @@ WHERE email = 'invite@example.test'
   AND accepted_at IS NULL
 \gset
 
-SELECT pg_catalog.set_config('test.invitation_token', pg_catalog.current_setting('test.invitation_token'), false);
+SELECT pg_catalog.set_config('test.invitation_token', :'smoke_invitation_token', false);
 
 SELECT pg_catalog.set_config(
   'request.jwt.claim.sub',
@@ -166,10 +166,17 @@ SELECT pg_catalog.set_config(
 SET ROLE authenticated;
 DO $block$
 BEGIN
-  PERFORM * FROM public.accept_organization_invitation(pg_catalog.current_setting('test.invitation_token'));
+  BEGIN
+    PERFORM * FROM public.accept_organization_invitation(pg_catalog.current_setting('test.invitation_token'));
+  EXCEPTION
+    WHEN SQLSTATE 'P0001' THEN
+      IF SQLERRM = 'invitation_invalid_or_expired' THEN
+        RETURN;
+      END IF;
+      RAISE;
+  END;
+
   RAISE EXCEPTION 'wrong_email_should_not_accept_invitation';
-EXCEPTION
-  WHEN SQLSTATE 'P0001' THEN NULL;
 END
 $block$;
 RESET ROLE;
@@ -209,10 +216,17 @@ $block$;
 
 DO $block$
 BEGIN
-  PERFORM * FROM public.accept_organization_invitation(pg_catalog.current_setting('test.invitation_token'));
+  BEGIN
+    PERFORM * FROM public.accept_organization_invitation(pg_catalog.current_setting('test.invitation_token'));
+  EXCEPTION
+    WHEN SQLSTATE 'P0001' THEN
+      IF SQLERRM = 'invitation_invalid_or_expired' THEN
+        RETURN;
+      END IF;
+      RAISE;
+  END;
+
   RAISE EXCEPTION 'accepted_invitation_replay_should_fail';
-EXCEPTION
-  WHEN SQLSTATE 'P0001' THEN NULL;
 END
 $block$;
 RESET ROLE;
