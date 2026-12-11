@@ -5,7 +5,8 @@
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-4000-8000-000000000001', 'owner-a@example.test'),
   ('00000000-0000-4000-8000-000000000002', 'member-a@example.test'),
-  ('00000000-0000-4000-8000-000000000003', 'owner-b@example.test');
+  ('00000000-0000-4000-8000-000000000003', 'owner-b@example.test'),
+  ('00000000-0000-4000-8000-000000000004', 'invite@example.test');
 
 INSERT INTO public.organizations (id, name, slug)
 VALUES
@@ -15,7 +16,8 @@ VALUES
 INSERT INTO public.profiles (id, full_name) VALUES
   ('00000000-0000-4000-8000-000000000001', 'Owner A'),
   ('00000000-0000-4000-8000-000000000002', 'Member A'),
-  ('00000000-0000-4000-8000-000000000003', 'Owner B');
+  ('00000000-0000-4000-8000-000000000003', 'Owner B'),
+  ('00000000-0000-4000-8000-000000000004', 'Invited A');
 
 INSERT INTO public.organization_members (organization_id, user_id, role)
 VALUES
@@ -142,6 +144,73 @@ BEGIN
 
   SELECT count(*) INTO v_count FROM public.automation_runs;
   IF v_count <> 0 THEN RAISE EXCEPTION 'unexpected_automation_seed_rows: rows=%', v_count; END IF;
+END
+$block$;
+RESET ROLE;
+
+-- An invitation token is accepted only by its invited e-mail address,
+-- cannot be replayed, and grants the invitation's role exactly once.
+SELECT token AS smoke_invitation_token
+FROM public.invitations
+WHERE email = 'invite@example.test'
+  AND accepted_at IS NULL
+\gset
+
+SELECT pg_catalog.set_config(
+  'request.jwt.claim.sub',
+  '00000000-0000-4000-8000-000000000003',
+  false
+);
+SET ROLE authenticated;
+DO $block$
+BEGIN
+  PERFORM * FROM public.accept_organization_invitation(:'smoke_invitation_token');
+  RAISE EXCEPTION 'wrong_email_should_not_accept_invitation';
+EXCEPTION
+  WHEN SQLSTATE 'P0001' THEN NULL;
+END
+$block$;
+RESET ROLE;
+
+SELECT pg_catalog.set_config(
+  'request.jwt.claim.sub',
+  '00000000-0000-4000-8000-000000000004',
+  false
+);
+SET ROLE authenticated;
+SELECT organization_id, role
+FROM public.accept_organization_invitation(:'smoke_invitation_token');
+DO $block$
+DECLARE
+  v_count INTEGER;
+  v_role public.member_role;
+BEGIN
+  SELECT count(*), max(role::TEXT)::public.member_role
+    INTO v_count, v_role
+  FROM public.organization_members
+  WHERE organization_id = '10000000-0000-4000-8000-000000000001'
+    AND user_id = '00000000-0000-4000-8000-000000000004';
+
+  IF v_count <> 1 OR v_role <> 'member' THEN
+    RAISE EXCEPTION 'invitation_membership_not_created_once';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.invitations
+    WHERE token = :'smoke_invitation_token'
+      AND accepted_at IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'invitation_not_marked_as_accepted';
+  END IF;
+END
+$block$;
+
+DO $block$
+BEGIN
+  PERFORM * FROM public.accept_organization_invitation(:'smoke_invitation_token');
+  RAISE EXCEPTION 'accepted_invitation_replay_should_fail';
+EXCEPTION
+  WHEN SQLSTATE 'P0001' THEN NULL;
 END
 $block$;
 RESET ROLE;
