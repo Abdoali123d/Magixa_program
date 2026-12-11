@@ -12,21 +12,24 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { getUniqueOrganizationId } from '@/lib/org-membership'
 
 // ── Org resolution ────────────────────────────────────────────
 export async function resolveOrgId(
   supabase: SupabaseClient,
   userId: string
 ): Promise<string | null> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('organization_members')
     .select('organization_id')
     .eq('user_id', userId)
-    .order('joined_at', { ascending: true })
-    .order('id', { ascending: true })
-    .limit(1)
-    .maybeSingle()
-  return data?.organization_id ?? null
+    .limit(2)
+
+  // Fail closed if the account has ambiguous memberships or the lookup fails.
+  // Migration 014 enforces one membership; this protects existing deployments
+  // until that migration is safely adopted.
+  if (error) return null
+  return getUniqueOrganizationId(data ?? [])
 }
 
 // ── Projects ──────────────────────────────────────────────────
