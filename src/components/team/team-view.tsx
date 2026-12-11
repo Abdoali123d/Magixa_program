@@ -252,11 +252,6 @@ function InviteModal({ onClose, onSent }: { onClose: () => void; onSent: () => v
                   <option value="admin">مدير</option>
                 </select>
               </div>
-              {error && (
-                <div role="alert" className="flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2.5 text-sm text-red-400">
-                  <AlertCircle className="h-4 w-4" /> {error}
-                </div>
-              )}
               <div className="flex items-start gap-2 rounded-lg border border-yellow-500/20 bg-yellow-500/5 p-3">
                 <AlertCircle className="h-4 w-4 text-yellow-400 flex-shrink-0 mt-0.5" />
                 <p className="text-xs text-slate-400">
