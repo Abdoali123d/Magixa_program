@@ -194,3 +194,14 @@ This evidence is strong enough to conclude that the live Production catalog is s
 - **No Production DDL or application data was changed during this catalog comparison.**
 
 The baseline comparison is a read-only catalog check, not a backup, restore test, migration ledger repair, or authorization test. The separate owner/admin/member runtime matrix in `docs/SECURITY_TEST_PLAN.md` remains required after the hardening migrations are applied to a disposable copy and again before Production release.
+
+
+### Production exposure detail — direct grants on legacy RLS-disabled tables
+
+A read-only check of `information_schema.role_table_grants` confirmed **70 direct table privileges** across the five RLS-disabled Production tables (`invitations`, `agent_messages`, `sales_opportunities`, `communication_records`, `system_settings`) for both `anon` and `authenticated`:
+
+- The exposed role grants include SELECT, INSERT, UPDATE, DELETE, REFERENCES, TRIGGER, and TRUNCATE on each table.
+- Current row counts for these five tables are all zero. That means no existing rows were observed in them during this check; it does not make the configuration safe for future use.
+- With RLS disabled, table-level grants are not constrained by row policies. Anonymous and authenticated API roles can therefore reach these tables directly unless another independent control blocks the request.
+- Do **not** attempt a partial grant revocation or blanket RLS enablement as a substitute for the ordered hardening migrations. Either can break existing API flows while still leaving other authorization gaps. After the verified backup, apply the coordinated policies, column grants, helper-function restrictions, and tenant-integrity triggers, then test anonymous, member, admin, and owner sessions.
+- Until the Production migration chain has been safely adopted and verified, treat the database as **not safe for public onboarding or real business data**. Keep automation, invitations, and external side effects disabled.
