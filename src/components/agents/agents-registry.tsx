@@ -22,6 +22,7 @@ type Execution = {
   status: 'running' | 'completed' | 'failed' | 'cancelled'
   input: { task?: string }
   error_message: string | null
+  tokens_used: number | null
   started_at: string
   completed_at: string | null
 }
@@ -225,6 +226,11 @@ export function AgentsRegistry() {
                     <p className="text-xs font-medium text-slate-200">{execution.agent_name}</p>
                     <p className="mt-1 truncate text-xs text-slate-500">{execution.input?.task || 'تشغيل بدون وصف'}</p>
                     <p className="mt-1 text-[10px] text-slate-600">{formatDate(execution.started_at)}</p>
+                    <p className="mt-1 text-[10px] text-slate-600">
+                      {execution.tokens_used === null || execution.tokens_used === undefined
+                        ? 'استهلاك الرموز غير متاح من المزود'
+                        : `${execution.tokens_used.toLocaleString('ar-EG')} رمز`}
+                    </p>
                   </div>
                   <Badge variant={execution.status === 'completed' ? 'green' : execution.status === 'failed' ? 'red' : 'default'}>
                     {executionLabels[execution.status]}
