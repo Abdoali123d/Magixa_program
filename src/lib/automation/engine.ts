@@ -391,7 +391,7 @@ export async function runHourlyAutomation(executionId?: string): Promise<Automat
         .eq('organization_id', organizationId)
         .eq('is_blocked', false)
         .is('deleted_at', null)
-        .in('status', ['CONTACTED', 'REPLIED', 'INTERESTED', 'FOLLOW_UP_LATER'])
+        .in('status', ['CONTACTED', 'REPLIED', 'INTERESTED', 'MEETING_REQUESTED', 'PROPOSAL_SENT', 'NEGOTIATION', 'FOLLOW_UP_LATER'])
         .lt('last_contacted_at', cutoff)
         .order('last_contacted_at', { ascending: true })
         .limit(MAX_LEADS)
