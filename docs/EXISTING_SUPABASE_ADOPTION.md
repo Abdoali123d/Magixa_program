@@ -137,3 +137,10 @@ A fresh read-only catalog query on the hosted project reconfirmed the critical b
 - The migration ledger relation `supabase_migrations.schema_migrations` is currently absent; this is not evidence that the schema is empty.
 
 This update is documentation only. No hosted database mutation, migration repair, credential rotation, or deployment was performed. Continue with a verified restorable backup, complete baseline schema comparison, isolated Supabase dry-run, and authenticated role-matrix tests before any production migration approval.
+
+
+## Final migration readiness marker (2026-12-11)
+
+Migration 016 now creates public.magixa_schema_version and records 20261211000016 only after all access-policy statements in that migration succeed. RLS is enabled, and table access is revoked from PUBLIC, anon, and authenticated; only service_role receives SELECT. The setup script checks this marker and the feature tables before it creates any user or organization, and the isolated migration smoke test verifies both marker presence and its private grants.
+
+This marker is a repository migration-chain completion signal, not proof that the hosted production schema is safe. It must appear only after the ordered migration chain is applied. The existing production project still requires the backup, full baseline comparison, dry-run, and explicit release approval described above.
