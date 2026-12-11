@@ -6,7 +6,7 @@ export const taskApprovalInputSchema = z.object({
   title: z.string().trim().min(2).max(300),
   description: z.string().trim().max(2000).optional(),
   priority: z.enum(['low', 'medium', 'high', 'urgent']).default('medium'),
-  due_date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).nullable().optional(),
+  due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   project_id: z.string().uuid().nullable().optional(),
 }).strict()
 
