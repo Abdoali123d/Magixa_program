@@ -32,7 +32,7 @@
   "schedules": {
     "company-automation-hourly": {
       "schedule": "0 * * * *",
-      "function": "api/automation/dispatch.ts",
+      "function": "api/automation/dispatch",
       "timezone": "Africa/Cairo"
     }
   },
