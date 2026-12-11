@@ -3,7 +3,7 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { stableStringify } from '@/lib/utils'
-import { getLeadFollowUpEventKey } from './rules'
+import { getLeadFollowUpCutoff, getLeadFollowUpEventKey } from './rules'
 
 const SCHEDULE_NAME = 'company-automation-hourly'
 const STALE_HOURS = 72
@@ -316,7 +316,7 @@ export async function runHourlyAutomation(executionId?: string): Promise<Automat
   const admin = createAdminClient()
   const now = new Date()
   const runKey = cairoHourKey(now)
-  const cutoff = new Date(now.getTime() - STALE_HOURS * 60 * 60 * 1000).toISOString()
+  const cutoff = getLeadFollowUpCutoff(now, STALE_HOURS).toISOString()
   const summary: AutomationRunSummary = {
     runKey,
     organizationsProcessed: 0,
