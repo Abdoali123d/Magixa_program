@@ -1,5 +1,4 @@
 import { handleSchedule } from '@vercel/schedules'
-import { NextResponse } from 'next/server'
 import { runHourlyAutomation } from '@/lib/automation/engine'
 
 export const maxDuration = 240
