@@ -194,7 +194,7 @@ Migration 001 created a broad `members_see_agents` SELECT policy. Because `agent
 | A-member attempts to create an agent execution through the current direct policy path | Denied until a trusted agent-execution path is implemented |
 | A-member queries Org B agent by known UUID | Denied / zero rows |
 
-The current application does not expose a trusted agent execution pipeline. Do not restore member-wide agent SELECT just to make execution inserts work; implement a narrowly scoped trusted execution function first.
+The application now routes specialist execution through a server-side authenticated API: it validates the user, organization membership, agent status and minimum role; reads organization data with the user's RLS-scoped client; and writes execution history using the service-role client only after those checks. Verify this with separate member and owner/admin sessions. Never restore member-wide agent SELECT or direct browser writes to execution/message tables.
 
 ## Marketing campaign isolation (migration 007)
 
@@ -270,7 +270,7 @@ Confirm all 23 application tables listed in migration 002 have RLS enabled. Revi
 ## Release gate
 
 Do not mark this migration production-ready until:
-- Migrations 001–010 have been applied to a disposable Supabase project in order, and all tests have recorded evidence.
+- Migrations 001–012 have been applied to a disposable Supabase project in order, and all tests have recorded evidence.
 - Cross-organization reads and writes are denied, including child-row foreign-key references and cross-org user assignments.
 - Finance, invitations, integrations, settings, confidential knowledge, notifications (including column-level UPDATE grants), and approval decisions enforce intended roles.
 - Every surviving legacy and new RLS policy has been reviewed.
@@ -278,12 +278,13 @@ Do not mark this migration production-ready until:
 - The single-org vs multi-org model is decided and tested.
 - A production backup and rollback procedure are documented.
 - The exposed Supabase service-role and Groq credentials have been rotated and old credentials revoked.
+- Migration 012 invitation acceptance has been tested for wrong-email rejection, correct-email acceptance, single-use replay rejection, existing-membership role preservation, and concurrent attempts.
 
 This is a test plan, not evidence that the migration has been executed or runtime behavior has passed.
 
 ## Automated migration smoke test (GitHub Actions)
 
-Every CI run now provisions a disposable PostgreSQL 17 service, creates a minimal Supabase-compatible `auth` schema and roles, and applies all 11 timestamped migrations in order using `scripts/test-migrations.sh`. The smoke suite in `scripts/migration-smoke.sql` verifies the 29-table RLS inventory, organization isolation, owner/member access boundaries, agent-history privacy, service-role-only action RPC grants, approval decision flow, idempotent task creation, retry attempt counts, and automation event leases.
+Every CI run now provisions a disposable PostgreSQL 17 service, creates a minimal Supabase-compatible `auth` schema and roles, and applies all 12 timestamped migrations in order using `scripts/test-migrations.sh`. The smoke suite in `scripts/migration-smoke.sql` verifies the 29-table RLS inventory, organization isolation, owner/member access boundaries, agent-history privacy, service-role-only action RPC grants, approval decision flow, idempotent task creation, retry attempt counts, and automation event leases.
 
 This CI database is an isolated ephemeral container. Passing it validates SQL installation and the covered database behaviors on vanilla PostgreSQL 17; it does not prove the hosted Supabase project's exact configuration, data-dependent edge cases, provider credentials, or runtime behavior on the live project. The full owner/admin/member and multi-tenant test plan still needs to be run against a disposable Supabase project before applying migrations to Production.
 
@@ -337,3 +338,23 @@ The AI chat, message-generation, and lead-idea endpoints require an authenticate
 | AI provider is not configured and a demo fallback is returned | No provider quota consumed |
 
 The quota is per organization/user, shared across the three AI endpoints. It is a usage guard, not an exact cost meter; token-based budgets and spend alerts remain separate future controls.
+
+
+## Team invitation acceptance (migration 012)
+
+Migration 012 adds `accept_organization_invitation(token)`. The API requires an authenticated account, and the database function verifies that the authenticated user's normalized email exactly matches the invited email. The function locks the invitation row, creates membership once, preserves an existing membership role rather than silently upgrading it, and marks the invitation consumed atomically. The Team UI returns a one-time acceptance link for an owner/admin to share manually; automatic email delivery is not configured.
+
+| Test | Expected result |
+|---|---|
+| Anonymous caller invokes invitation acceptance | Rejected |
+| Authenticated user with an email different from the invitation | Rejected; no membership created and invitation remains pending |
+| Authenticated user with the exact invited email accepts a valid invite | One membership is created with the invited role; invitation is marked accepted |
+| The same token is accepted again | Rejected; no second membership or role change |
+| Existing member accepts another invite for the same organization | Existing role is preserved; no privilege escalation |
+| Two concurrent attempts use the same invitation token | Exactly one succeeds |
+| Ordinary member creates or reads invitation records | Denied by the invitation RLS policies |
+| Owner/admin creates an invitation for a duplicate active email | API rejects the duplicate |
+| Organization reaches four active seats including pending invitations | Additional invitations are rejected |
+| Invitation link delivery | Owner/admin copies and shares link manually; no automatic email is sent |
+
+These tests belong in the disposable Supabase project before migration 012 is applied to Production.
