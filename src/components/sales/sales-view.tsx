@@ -13,21 +13,28 @@ interface Opportunity {
   probability?: number
   status: string
   expected_close_date?: string
+  lead_id?: string | null
+  customer_id?: string | null
+  assigned_to?: string | null
   created_at: string
 }
 
 const STATUS_PIPELINE = [
   { status: 'NEW', label: 'جديد', color: 'border-blue-500/40' },
+  { status: 'CONTACTED', label: 'تم التواصل', color: 'border-sky-500/40' },
+  { status: 'REPLIED', label: 'رد العميل', color: 'border-teal-500/40' },
   { status: 'QUALIFIED', label: 'مؤهل', color: 'border-cyan-500/40' },
   { status: 'PROPOSAL_SENT', label: 'عرض مرسل', color: 'border-violet-500/40' },
   { status: 'NEGOTIATION', label: 'تفاوض', color: 'border-orange-500/40' },
   { status: 'WON', label: 'مكتمل ✓', color: 'border-green-500/40' },
+  { status: 'LOST', label: 'خسارة', color: 'border-red-500/40' },
 ]
 
 export function SalesView() {
   const [opportunities, setOpportunities] = useState<Opportunity[]>([])
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
+  const [editingOpportunity, setEditingOpportunity] = useState<Opportunity | null>(null)
   const [activeTab, setActiveTab] = useState<'pipeline' | 'messages'>('pipeline')
 
   const load = useCallback(async () => {
@@ -111,7 +118,12 @@ export function SalesView() {
                     </div>
                     <div className="p-2 space-y-2 min-h-32">
                       {opportunities.filter(o => o.status === col.status).map(opp => (
-                        <div key={opp.id} className="rounded-lg border border-slate-800 bg-slate-900 p-3">
+                        <button
+                          key={opp.id}
+                          type="button"
+                          onClick={() => setEditingOpportunity(opp)}
+                          className="w-full rounded-lg border border-slate-800 bg-slate-900 p-3 text-right hover:border-cyan-500/40 transition-colors"
+                        >
                           <p className="text-xs font-medium text-slate-200 line-clamp-2">{opp.title}</p>
                           {opp.value_egp && (
                             <p className="text-[10px] text-cyan-400 mt-1 flex items-center gap-1">
@@ -123,7 +135,7 @@ export function SalesView() {
                               <Clock className="h-3 w-3" />{formatDate(opp.expected_close_date)}
                             </p>
                           )}
-                        </div>
+                        </button>
                       ))}
                     </div>
                   </div>
@@ -136,7 +148,19 @@ export function SalesView() {
 
       {activeTab === 'messages' && <MessageGenerator />}
 
-      {showModal && <OpportunityModal onClose={() => setShowModal(false)} onSaved={() => { setShowModal(false); load() }} />}
+      {showModal && (
+        <OpportunityModal
+          onClose={() => setShowModal(false)}
+          onSaved={() => { setShowModal(false); load() }}
+        />
+      )}
+      {editingOpportunity && (
+        <OpportunityModal
+          initialData={editingOpportunity}
+          onClose={() => setEditingOpportunity(null)}
+          onSaved={() => { setEditingOpportunity(null); load() }}
+        />
+      )}
     </div>
   )
 }
@@ -237,30 +261,67 @@ function MessageGenerator() {
   )
 }
 
-function OpportunityModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const [form, setForm] = useState({ title: '', description: '', value_egp: '', probability: '50', status: 'NEW', expected_close_date: '' })
+function OpportunityModal({ onClose, onSaved, initialData }: {
+  onClose: () => void
+  onSaved: () => void
+  initialData?: Opportunity
+}) {
+  const isEdit = Boolean(initialData?.id)
+  const [form, setForm] = useState({
+    title: initialData?.title ?? '',
+    description: initialData?.description ?? '',
+    value_egp: initialData?.value_egp === undefined ? '' : String(initialData.value_egp),
+    probability: String(initialData?.probability ?? 50),
+    status: initialData?.status ?? 'NEW',
+    expected_close_date: initialData?.expected_close_date ?? '',
+  })
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setLoading(true)
+    setError(null)
     try {
-      await fetch('/api/sales/opportunities', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, value_egp: form.value_egp ? Number(form.value_egp) : undefined, probability: Number(form.probability) }),
-      })
+      const payload = {
+        ...form,
+        description: form.description.trim() || (isEdit ? null : undefined),
+        value_egp: form.value_egp ? Number(form.value_egp) : (isEdit ? null : undefined),
+        probability: Number(form.probability),
+        expected_close_date: form.expected_close_date || (isEdit ? null : undefined),
+      }
+      const response = await fetch(
+        isEdit ? `/api/sales/opportunities/${initialData?.id}` : '/api/sales/opportunities',
+        {
+          method: isEdit ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }
+      )
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}))
+        throw new Error(result.error ?? 'تعذر حفظ الفرصة')
+      }
       onSaved()
-    } finally { setLoading(false) }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'حدث خطأ أثناء الحفظ')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
       <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl animate-fade-in">
         <div className="flex items-center justify-between p-5 border-b border-slate-800">
-          <h2 className="text-base font-semibold text-slate-100">فرصة بيع جديدة</h2>
+          <h2 className="text-base font-semibold text-slate-100">{isEdit ? 'تعديل فرصة البيع' : 'فرصة بيع جديدة'}</h2>
           <button onClick={onClose} className="text-slate-500 hover:text-slate-200"><X className="h-5 w-5" /></button>
         </div>
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          {error && (
+            <div role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</div>
+          )}
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-1.5">عنوان الفرصة *</label>
             <input required value={form.title} onChange={e => setForm(f=>({...f,title:e.target.value}))}
@@ -289,6 +350,8 @@ function OpportunityModal({ onClose, onSaved }: { onClose: () => void; onSaved: 
                 <option value="QUALIFIED">مؤهل</option>
                 <option value="PROPOSAL_SENT">عرض مرسل</option>
                 <option value="NEGOTIATION">تفاوض</option>
+                <option value="LOST">خسارة</option>
+                <option value="NOT_INTERESTED">غير مهتم</option>
               </select>
             </div>
             <div>
@@ -298,7 +361,32 @@ function OpportunityModal({ onClose, onSaved }: { onClose: () => void; onSaved: 
             </div>
           </div>
           <div className="flex gap-3">
-            <Button type="submit" loading={loading} className="flex-1">إضافة الفرصة</Button>
+            <Button type="submit" loading={loading} className="flex-1">{isEdit ? 'حفظ التعديلات' : 'إضافة الفرصة'}</Button>
+            {isEdit && (
+              <Button
+                type="button"
+                color="red"
+                variant="outline"
+                loading={deleting}
+                onClick={async () => {
+                  if (!confirm('هل تريد حذف فرصة البيع نهائيًا؟')) return
+                  setDeleting(true)
+                  setError(null)
+                  try {
+                    const response = await fetch(`/api/sales/opportunities/${initialData?.id}`, { method: 'DELETE' })
+                    if (!response.ok) {
+                      const result = await response.json().catch(() => ({}))
+                      throw new Error(result.error ?? 'تعذر حذف الفرصة')
+                    }
+                    onSaved()
+                  } catch (cause) {
+                    setError(cause instanceof Error ? cause.message : 'تعذر حذف الفرصة')
+                  } finally {
+                    setDeleting(false)
+                  }
+                }}
+              >حذف</Button>
+            )}
             <Button type="button" variant="secondary" onClick={onClose}>إلغاء</Button>
           </div>
         </form>
