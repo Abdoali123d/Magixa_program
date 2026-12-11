@@ -58,6 +58,9 @@ npm run dev
 11. `supabase/migrations/20261211000011_automation_engine_and_approved_task_execution.sql` — سجل الأتمتة والأحداث، ومقترحات متابعة العملاء، وتنفيذ إنشاء المهام بعد موافقة بشرية مع منع التكرار.
 12. `supabase/migrations/20261211000012_team_invitation_acceptance.sql` — قبول الدعوة ذريًا لمرة واحدة بعد التحقق من المستخدم والبريد المدعو، مع منع إعادة استخدامها.
 13. `supabase/migrations/20261211000013_atomic_team_seat_reservations.sql` — حجز مقاعد الفريق ذريًا، ومنع تجاوز أربعة مقاعد مع الطلبات المتزامنة، وقصر كتابة الدعوات على RPC محمي.
+14. `supabase/migrations/20261211000014_single_org_account_model.sql` — فرض نموذج حساب واحد لكل مؤسسة، مع إيقاف آمن إذا وُجدت عضويات متعددة.
+15. `supabase/migrations/20261211000015_knowledge_document_policies.sql` — تفعيل صلاحيات مستندات المعرفة مع حصر المستندات السرية على المالك/المدير.
+16. `supabase/migrations/20261211000016_complete_application_access_policies.sql` — استكمال سياسات الوصول لملفات الفريق والملفات الشخصية وCRM والموافقات والإشعارات والتكاملات والإعدادات.
 
 وجود ملف migration في المستودع لا يعني أنه طُبّق على قاعدة البيانات. لا تطبّق التغييرات على الإنتاج قبل النسخ الاحتياطي واجتياز `docs/SECURITY_TEST_PLAN.md` على قاعدة اختبار منفصلة.
 
