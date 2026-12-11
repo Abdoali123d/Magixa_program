@@ -15,7 +15,7 @@ Add a test user who belongs to both Org A and Org B. Verify the chosen model exp
 ## Preconditions
 
 1. Create a disposable Supabase project with the same Postgres/Supabase major versions as production.
-2. Apply `20261208215956_initial_schema.sql`, then `20261211000002_security_hardening.sql`, `20261211000003_tenant_integrity_and_notification_grants.sql`, `20261211000004_application_table_policies.sql`, `20261211000005_lock_approval_writes_to_rpc.sql`, `20261211000006_restrict_agent_prompt_visibility.sql`, `20261211000007_marketing_campaigns.sql`, `20261211000008_ai_usage_quotas.sql`, `20261211000009_seed_specialist_agents.sql`, `20261211000010_agent_history_privacy_and_helper_grants.sql`, `20261211000011_automation_engine_and_approved_task_execution.sql`, and finally `20261211000012_team_invitation_acceptance.sql`.
+2. Apply `20261208215956_initial_schema.sql`, then `20261211000002_security_hardening.sql`, `20261211000003_tenant_integrity_and_notification_grants.sql`, `20261211000004_application_table_policies.sql`, `20261211000005_lock_approval_writes_to_rpc.sql`, `20261211000006_restrict_agent_prompt_visibility.sql`, `20261211000007_marketing_campaigns.sql`, `20261211000008_ai_usage_quotas.sql`, `20261211000009_seed_specialist_agents.sql`, `20261211000010_agent_history_privacy_and_helper_grants.sql`, `20261211000011_automation_engine_and_approved_task_execution.sql`, `20261211000012_team_invitation_acceptance.sql`, and finally `20261211000013_atomic_team_seat_reservations.sql`.
 3. Create two test organizations (Org A and Org B).
 4. Create four authenticated users: A-owner (owner of Org A), A-member (member of Org A), B-owner (owner of Org B), and invited-user (not yet a member of either organization).
 5. Ensure the first three users have matching `public.profiles` and `public.organization_members` rows. Create a `public.profiles` row for invited-user but do not create a membership before the invitation-acceptance test.
@@ -270,7 +270,7 @@ Confirm all 23 application tables listed in migration 002 have RLS enabled. Revi
 ## Release gate
 
 Do not mark this migration production-ready until:
-- Migrations 001–012 have been applied to a disposable Supabase project in order, and all tests have recorded evidence.
+- Migrations 001–013 have been applied to a disposable Supabase project in order, and all tests have recorded evidence.
 - Cross-organization reads and writes are denied, including child-row foreign-key references and cross-org user assignments.
 - Finance, invitations, integrations, settings, confidential knowledge, notifications (including column-level UPDATE grants), and approval decisions enforce intended roles.
 - Every surviving legacy and new RLS policy has been reviewed.
@@ -284,7 +284,7 @@ This is a test plan, not evidence that the migration has been executed or runtim
 
 ## Automated migration smoke test (GitHub Actions)
 
-Every CI run now provisions a disposable PostgreSQL 17 service, creates a minimal Supabase-compatible `auth` schema and roles, and applies all 12 timestamped migrations in order using `scripts/test-migrations.sh`. The smoke suite in `scripts/migration-smoke.sql` verifies the 29-table RLS inventory, organization isolation, owner/member access boundaries, agent-history privacy, service-role-only action RPC grants, approval decision flow, idempotent task creation, retry attempt counts, and automation event leases.
+Every CI run now provisions a disposable PostgreSQL 17 service, creates a minimal Supabase-compatible `auth` schema and roles, and applies all 13 timestamped migrations in order using `scripts/test-migrations.sh`. The smoke suite in `scripts/migration-smoke.sql` verifies the 29-table RLS inventory, organization isolation, owner/member access boundaries, agent-history privacy, service-role-only action RPC grants, approval decision flow, idempotent task creation, retry attempt counts, automation event leases, and four-seat team invitation authorization. `scripts/test-team-invite-concurrency.sh` races two independent PostgreSQL sessions for the final team seat and asserts exactly one invitation is reserved.
 
 This CI database is an isolated ephemeral container. Passing it validates SQL installation and the covered database behaviors on vanilla PostgreSQL 17; it does not prove the hosted Supabase project's exact configuration, data-dependent edge cases, provider credentials, or runtime behavior on the live project. The full owner/admin/member and multi-tenant test plan still needs to be run against a disposable Supabase project before applying migrations to Production.
 
