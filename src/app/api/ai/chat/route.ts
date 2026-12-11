@@ -213,7 +213,8 @@ export async function POST(request: Request) {
         agent_slug: agentSlug,
         context_tables: Object.keys(agentContext.context),
         data_window_per_table: 12,
-        execution_mode: 'read_only',
+        available_tools: agentSlug === 'pm' ? ['propose_create_task'] : [],
+        execution_mode: agentSlug === 'pm' ? 'approval_gated' : 'read_only',
       },
     })
     .select('id')
@@ -265,57 +266,73 @@ export async function POST(request: Request) {
             inputSchema: taskApprovalInputSchema,
             execute: async (rawInput) => {
               if (pendingApprovalRef.current || taskProposalInFlight) {
-                return { created: false, reason: 'one_task_proposal_per_turn', message: 'تم السماح بطلب مهمة واحدة فقط في كل رسالة.' }
+                return {
+                  created: false,
+                  reason: 'one_task_proposal_per_turn',
+                  message: 'تم السماح بطلب مهمة واحدة فقط في كل رسالة.',
+                }
               }
 
               taskProposalInFlight = true
               try {
                 const input = taskApprovalInputSchema.parse(rawInput)
 
-              if (input.due_date && !isValidCalendarDate(input.due_date)) {
-                return { created: false, reason: 'invalid_calendar_date', message: 'تاريخ الاستحقاق غير صالح.' }
-              }
-
-              if (input.project_id) {
-                const { data: project, error: projectError } = await supabase
-                  .from('projects')
-                  .select('id')
-                  .eq('id', input.project_id)
-                  .eq('organization_id', organizationId)
-                  .maybeSingle()
-
-                if (projectError || !project) {
-                  return { created: false, reason: 'project_not_in_organization', message: 'المشروع المحدد غير موجود داخل مؤسسة المستخدم.' }
+                if (input.due_date && !isValidCalendarDate(input.due_date)) {
+                  return {
+                    created: false,
+                    reason: 'invalid_calendar_date',
+                    message: 'تاريخ الاستحقاق غير صالح.',
+                  }
                 }
-              }
 
-              const parameters = buildTaskApprovalParameters(input, user.id)
-              const parametersHash = hashTaskApprovalParameters(parameters)
-              const { data: approval, error: approvalError } = await supabase
-                .from('approval_requests')
-                .insert({
-                  organization_id: organizationId,
-                  agent_id: agent.id,
-                  initiated_by: user.id,
-                  action_type: 'create_task',
-                  action_description: `اقتراح إنشاء مهمة: ${input.title}`,
-                  parameters,
-                  parameters_hash: parametersHash,
-                  risk_level: 'low',
-                  reason: 'اقتراح داخلي تم إنشاؤه بناءً على طلب المستخدم. لن يتم إنشاء المهمة قبل موافقة المالك أو المدير.',
-                  expected_outcome: 'إنشاء مهمة داخلية في المؤسسة بعد الموافقة. لا يتم إرسال رسائل أو تنفيذ إجراءات خارجية.',
-                  status: 'pending',
-                  expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-                })
-                .select('id')
-                .single()
+                if (input.project_id) {
+                  const { data: project, error: projectError } = await supabase
+                    .from('projects')
+                    .select('id')
+                    .eq('id', input.project_id)
+                    .eq('organization_id', organizationId)
+                    .maybeSingle()
 
-              if (approvalError || !approval) {
-                console.error('AI task approval proposal failed:', approvalError?.code ?? 'missing_approval_id')
-                return { created: false, reason: 'approval_request_failed', message: 'تعذر تسجيل طلب الموافقة. لم يتم إنشاء أي مهمة.' }
-              }
+                  if (projectError || !project) {
+                    return {
+                      created: false,
+                      reason: 'project_not_in_organization',
+                      message: 'المشروع المحدد غير موجود داخل مؤسسة المستخدم.',
+                    }
+                  }
+                }
 
-              pendingApprovalRef.current = { id: approval.id, title: input.title }
+                const parameters = buildTaskApprovalParameters(input, user.id)
+                const parametersHash = hashTaskApprovalParameters(parameters)
+                const { data: approval, error: approvalError } = await supabase
+                  .from('approval_requests')
+                  .insert({
+                    organization_id: organizationId,
+                    agent_id: agent.id,
+                    initiated_by: user.id,
+                    action_type: 'create_task',
+                    action_description: `اقتراح إنشاء مهمة: ${input.title}`,
+                    parameters,
+                    parameters_hash: parametersHash,
+                    risk_level: 'low',
+                    reason: 'اقتراح داخلي تم إنشاؤه بناءً على طلب المستخدم. لن يتم إنشاء المهمة قبل موافقة المالك أو المدير.',
+                    expected_outcome: 'إنشاء مهمة داخلية في المؤسسة بعد الموافقة. لا يتم إرسال رسائل أو تنفيذ إجراءات خارجية.',
+                    status: 'pending',
+                    expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+                  })
+                  .select('id')
+                  .single()
+
+                if (approvalError || !approval) {
+                  console.error('AI task approval proposal failed:', approvalError?.code ?? 'missing_approval_id')
+                  return {
+                    created: false,
+                    reason: 'approval_request_failed',
+                    message: 'تعذر تسجيل طلب الموافقة. لم يتم إنشاء أي مهمة.',
+                  }
+                }
+
+                pendingApprovalRef.current = { id: approval.id, title: input.title }
                 return {
                   created: true,
                   status: 'pending',
