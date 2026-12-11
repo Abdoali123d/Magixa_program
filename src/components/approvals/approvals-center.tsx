@@ -142,7 +142,7 @@ export function ApprovalsCenter() {
 
       {/* Filter */}
       <div className="flex gap-2">
-        {[['all','الكل'],['pending','معلقة'],['approved','مكتملة'],['rejected','مرفوضة']].map(([v, l]) => (
+        {[['all','الكل'],['pending','معلقة'],['approved','موافق عليها'],['rejected','مرفوضة']].map(([v, l]) => (
           <button
             key={v}
             onClick={() => setStatusFilter(v)}
