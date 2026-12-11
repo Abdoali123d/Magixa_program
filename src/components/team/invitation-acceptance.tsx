@@ -61,7 +61,7 @@ export function InvitationAcceptance({ token }: { token: string }) {
 
         {!accepted && (
           <div className="mt-5 flex flex-col gap-3">
-            <Button block loading={loading} onClick={() => void acceptInvitation()}>
+            <Button className="w-full" loading={loading} onClick={() => void acceptInvitation()}>
               <CheckCircle2 className="h-4 w-4" />
               قبول الدعوة
             </Button>
