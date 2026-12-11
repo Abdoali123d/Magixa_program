@@ -365,8 +365,7 @@ function OpportunityModal({ onClose, onSaved, initialData }: {
             {isEdit && (
               <Button
                 type="button"
-                color="red"
-                variant="outline"
+                variant="danger"
                 loading={deleting}
                 onClick={async () => {
                   if (!confirm('هل تريد حذف فرصة البيع نهائيًا؟')) return
