@@ -85,6 +85,17 @@ CREATE POLICY members_manage_org_communications
   USING (organization_id = public.get_user_org_id())
   WITH CHECK (organization_id = public.get_user_org_id());
 
+-- Approval transitions are RPC-only; clients may create a request but may not
+-- delete it or mutate its status outside the atomic decision function.
+REVOKE UPDATE, DELETE ON public.approval_requests FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT ON public.approval_requests TO authenticated;
+
+-- Notifications are created by trusted server-side workflows. Members may read
+-- their own notifications and update only the is_read flag.
+REVOKE INSERT, UPDATE, DELETE ON public.notifications FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.notifications TO authenticated;
+GRANT UPDATE (is_read) ON public.notifications TO authenticated;
+
 -- Decisions are read-only to clients and visible only to organization admins.
 ALTER TABLE public.approval_decisions ENABLE ROW LEVEL SECURITY;
 REVOKE INSERT, UPDATE, DELETE ON public.approval_decisions FROM PUBLIC, anon, authenticated;
