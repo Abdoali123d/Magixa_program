@@ -267,4 +267,18 @@ CREATE POLICY admins_manage_org_integrations
     AND public.get_user_role(organization_id) IN ('owner', 'admin')
   );
 
+-- A private completion marker lets the first-run setup script distinguish a
+-- fully adopted schema from a baseline or partially migrated database.
+-- Only the server-side service role may inspect this marker.
+CREATE TABLE IF NOT EXISTS public.magixa_schema_version (
+  version TEXT PRIMARY KEY,
+  applied_at TIMESTAMPTZ NOT NULL DEFAULT pg_catalog.now()
+);
+ALTER TABLE public.magixa_schema_version ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.magixa_schema_version FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.magixa_schema_version TO service_role;
+INSERT INTO public.magixa_schema_version (version)
+VALUES ('20261211000016')
+ON CONFLICT (version) DO NOTHING;
+
 COMMIT;
