@@ -140,12 +140,19 @@ const missingMigrations = migrationChecks
 if (missingMigrations.length > 0) {
   console.error('❌ Database migrations are incomplete.')
   console.error('Missing or inaccessible tables:', missingMigrations.join(', '))
-  console.error('Complete the timestamped migrations 001–011 before creating the first user or organization.')
+  console.error('Complete the timestamped migrations 001–012 before creating the first user or organization.')
   console.error('For an existing project with an empty migration history, follow docs/EXISTING_SUPABASE_ADOPTION.md.')
   process.exit(1)
 }
 
-console.log('✅ Database migrations 001–011 detected')
+const { error: invitationRpcError } = await adminClient.rpc('accept_organization_invitation', { p_token: 'migration-readiness-probe' })
+if (!invitationRpcError || !invitationRpcError.message.includes('unauthorized')) {
+  console.error('❌ Invitation acceptance migration 012 is missing or not callable as expected.')
+  console.error('Follow docs/EXISTING_SUPABASE_ADOPTION.md and complete the reviewed migration sequence.')
+  process.exit(1)
+}
+
+console.log('✅ Database migrations 001–012 detected')
 console.log('')
 
 // Check if org already exists
