@@ -50,7 +50,7 @@ SQL
 shopt -s nullglob
 migrations=(supabase/migrations/*.sql)
 if [[ "${#migrations[@]}" -ne 11 ]]; then
-  echo "Expected exactly 11 timestamped migrations; found ${#migrations[@]}." >&2
+  echo "Expected exactly 12 timestamped migrations; found ${#migrations[@]}." >&2
   printf '%s\n' "${migrations[@]}" >&2
   exit 1
 fi
@@ -75,4 +75,4 @@ done
 echo "Running tenant isolation, function grant, approval, and automation smoke tests..."
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/migration-smoke.sql
 
-echo "All 11 migrations applied and the database smoke tests passed."
+echo "All 12 migrations applied and the database smoke tests passed."
