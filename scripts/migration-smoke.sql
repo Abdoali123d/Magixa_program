@@ -437,6 +437,19 @@ BEGIN
   IF pg_catalog.has_table_privilege('authenticated', 'public.agent_messages', 'INSERT') THEN
     RAISE EXCEPTION 'authenticated_can_forge_agent_messages';
   END IF;
+
+  IF pg_catalog.has_table_privilege('authenticated', 'public.approval_requests', 'UPDATE')
+     OR pg_catalog.has_table_privilege('authenticated', 'public.approval_requests', 'DELETE') THEN
+    RAISE EXCEPTION 'authenticated_can_bypass_approval_transition_rpc';
+  END IF;
+  IF pg_catalog.has_table_privilege('authenticated', 'public.notifications', 'INSERT')
+     OR pg_catalog.has_table_privilege('authenticated', 'public.notifications', 'DELETE')
+     OR pg_catalog.has_table_privilege('authenticated', 'public.notifications', 'UPDATE') THEN
+    RAISE EXCEPTION 'authenticated_has_unsafe_notification_table_privileges';
+  END IF;
+  IF NOT pg_catalog.has_column_privilege('authenticated', 'public.notifications', 'is_read', 'UPDATE') THEN
+    RAISE EXCEPTION 'authenticated_cannot_mark_own_notification_read';
+  END IF;
 END
 $block$;
 
