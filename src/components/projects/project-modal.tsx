@@ -193,8 +193,6 @@ export function ProjectModal({ onClose, onSaved, initialData }: ProjectModalProp
             />
           </div>
 
-          </div>
-
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-1.5">التكلفة الفعلية (ج.م) — اختياري</label>
             <input
