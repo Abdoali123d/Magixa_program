@@ -340,9 +340,9 @@ The AI chat, message-generation, and lead-idea endpoints require an authenticate
 The quota is per organization/user, shared across the three AI endpoints. It is a usage guard, not an exact cost meter; token-based budgets and spend alerts remain separate future controls.
 
 
-## Team invitation acceptance (migration 012)
+## Team invitations and atomic seat reservations (migrations 012–013)
 
-Migration 012 adds `accept_organization_invitation(token)`. The API requires an authenticated account, and the database function verifies that the authenticated user's normalized email exactly matches the invited email. The function locks the invitation row, creates membership once, preserves an existing membership role rather than silently upgrading it, and marks the invitation consumed atomically. The Team UI returns a one-time acceptance link for an owner/admin to share manually; automatic email delivery is not configured.
+Migration 012 adds `accept_organization_invitation(token)`. Migration 013 adds `create_team_invitation(email, role)`, serializes seat reservations and acceptance with a transaction-scoped organization advisory lock, and revokes direct client INSERT/UPDATE/DELETE privileges on invitation rows. The API requires an authenticated account, and the database function verifies that the authenticated user's normalized email exactly matches the invited email. The function locks the invitation row, creates membership once, preserves an existing membership role rather than silently upgrading it, and marks the invitation consumed atomically. The Team UI returns a one-time acceptance link for an owner/admin to share manually; automatic email delivery is not configured.
 
 | Test | Expected result |
 |---|---|
@@ -353,8 +353,14 @@ Migration 012 adds `accept_organization_invitation(token)`. The API requires an 
 | Existing member accepts another invite for the same organization | Existing role is preserved; no privilege escalation |
 | Two concurrent attempts use the same invitation token | Exactly one succeeds |
 | Ordinary member creates or reads invitation records | Denied by the invitation RLS policies |
-| Owner/admin creates an invitation for a duplicate active email | API rejects the duplicate |
+| Owner/admin creates an invitation for a duplicate active email | RPC rejects the duplicate |
+| Owner/admin creates an invitation for an email already in the organization | RPC rejects the duplicate membership |
+| Ordinary member calls `create_team_invitation()` directly | Rejected by database role check |
+| Authenticated client directly INSERTs/UPDATEs/DELETEs invitation rows | Denied by table privileges; only RPCs may mutate them |
+| Two simultaneous requests reserve the final seat | Exactly one succeeds; the other receives `team_capacity_reached` |
+| Active members plus unexpired pending invitations already equal four | Additional invitations are rejected |
+| Accepting a valid pending invitation at exactly four reserved seats | Allowed; pending seat becomes active without increasing total reservations |
 | Organization reaches four active seats including pending invitations | Additional invitations are rejected |
 | Invitation link delivery | Owner/admin copies and shares link manually; no automatic email is sent |
 
-These tests belong in the disposable Supabase project before migration 012 is applied to Production.
+The SQL smoke suite tests role enforcement and capacity; `scripts/test-team-invite-concurrency.sh` opens two real PostgreSQL sessions to race for the final seat. These tests belong in the disposable Supabase project before migrations 012–013 are applied to Production.
