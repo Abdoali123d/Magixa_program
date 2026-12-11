@@ -65,7 +65,7 @@ BEGIN
       v_invitation.role,
       v_invitation.invited_by
     )
-    ON CONFLICT (organization_id, user_id) DO NOTHING;
+    ON CONFLICT ON CONSTRAINT organization_members_organization_id_user_id_key DO NOTHING;
 
     SELECT om.role
       INTO v_effective_role
