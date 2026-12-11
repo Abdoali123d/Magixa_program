@@ -1,0 +1,279 @@
+-- This file runs only against the disposable PostgreSQL service created by
+-- scripts/test-migrations.sh. It does not contain production identifiers.
+\set ON_ERROR_STOP on
+
+INSERT INTO auth.users (id, email) VALUES
+  ('00000000-0000-4000-8000-000000000001', 'owner-a@example.test'),
+  ('00000000-0000-4000-8000-000000000002', 'member-a@example.test'),
+  ('00000000-0000-4000-8000-000000000003', 'owner-b@example.test');
+
+INSERT INTO public.organizations (id, name, slug)
+VALUES
+  ('10000000-0000-4000-8000-000000000001', 'Org A', 'org-a'),
+  ('10000000-0000-4000-8000-000000000002', 'Org B', 'org-b');
+
+INSERT INTO public.profiles (id, full_name) VALUES
+  ('00000000-0000-4000-8000-000000000001', 'Owner A'),
+  ('00000000-0000-4000-8000-000000000002', 'Member A'),
+  ('00000000-0000-4000-8000-000000000003', 'Owner B');
+
+INSERT INTO public.organization_members (organization_id, user_id, role)
+VALUES
+  ('10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', 'owner'),
+  ('10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', 'member'),
+  ('10000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', 'owner');
+
+INSERT INTO public.agents (
+  id, organization_id, name, slug, system_prompt, permission_level
+)
+VALUES
+  ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 'Agent A', 'agent-a', 'private prompt A', 'member'),
+  ('20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', 'Agent B', 'agent-b', 'private prompt B', 'member');
+
+INSERT INTO public.agent_executions (
+  id, organization_id, agent_id, initiated_by, input
+)
+VALUES
+  ('30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', '{"task":"owner task"}'),
+  ('30000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', '{"task":"member task"}');
+
+INSERT INTO public.agent_messages (execution_id, role, content)
+VALUES
+  ('30000000-0000-4000-8000-000000000001', 'user', 'owner private message'),
+  ('30000000-0000-4000-8000-000000000002', 'user', 'member private message');
+
+INSERT INTO public.leads (organization_id, business_name, status, created_by)
+VALUES
+  ('10000000-0000-4000-8000-000000000001', 'Org A lead', 'CONTACTED', '00000000-0000-4000-8000-000000000001'),
+  ('10000000-0000-4000-8000-000000000002', 'Org B secret lead', 'CONTACTED', '00000000-0000-4000-8000-000000000003');
+
+INSERT INTO public.financial_transactions (
+  organization_id, type, amount_egp, category, description, transaction_date, recorded_by
+)
+VALUES (
+  '10000000-0000-4000-8000-000000000001',
+  'income', 100, 'smoke-test', 'owner-only finance row',
+  DATE '2026-12-11', '00000000-0000-4000-8000-000000000001'
+);
+
+INSERT INTO public.invitations (organization_id, email, invited_by)
+VALUES (
+  '10000000-0000-4000-8000-000000000001',
+  'invite@example.test',
+  '00000000-0000-4000-8000-000000000001'
+);
+
+INSERT INTO public.system_settings (organization_id, key, value, updated_by)
+VALUES (
+  '10000000-0000-4000-8000-000000000001',
+  'smoke-test',
+  '{"enabled":true}',
+  '00000000-0000-4000-8000-000000000001'
+);
+
+-- Member must see only own/org-scoped operational records, never finance,
+-- invitations, system settings, agent prompts, or another member's transcript.
+SELECT pg_catalog.set_config(
+  'request.jwt.claim.sub',
+  '00000000-0000-4000-8000-000000000002',
+  false
+);
+SET ROLE authenticated;
+DO $block$
+DECLARE
+  v_count INTEGER;
+BEGIN
+  SELECT count(*) INTO v_count FROM public.leads;
+  IF v_count <> 1 THEN RAISE EXCEPTION 'member_tenant_isolation_failed: leads=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.agent_executions;
+  IF v_count <> 1 THEN RAISE EXCEPTION 'member_execution_privacy_failed: executions=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.agent_messages;
+  IF v_count <> 1 THEN RAISE EXCEPTION 'member_transcript_privacy_failed: messages=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.financial_transactions;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'member_finance_access_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.invitations;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'member_invitation_access_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.system_settings;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'member_settings_access_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.agents;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'member_agent_prompt_access_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.automation_runs;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'member_automation_access_failed: rows=%', v_count; END IF;
+END
+$block$;
+RESET ROLE;
+
+-- Owner/admin can inspect their organization's agents, execution history,
+-- finance, invitation records and settings.
+SELECT pg_catalog.set_config(
+  'request.jwt.claim.sub',
+  '00000000-0000-4000-8000-000000000001',
+  false
+);
+SET ROLE authenticated;
+DO $block$
+DECLARE
+  v_count INTEGER;
+BEGIN
+  SELECT count(*) INTO v_count FROM public.agents;
+  IF v_count <> 1 THEN RAISE EXCEPTION 'owner_agent_access_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.agent_executions;
+  IF v_count <> 2 THEN RAISE EXCEPTION 'owner_execution_oversight_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.agent_messages;
+  IF v_count <> 2 THEN RAISE EXCEPTION 'owner_transcript_oversight_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.financial_transactions;
+  IF v_count <> 1 THEN RAISE EXCEPTION 'owner_finance_access_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.invitations;
+  IF v_count <> 1 THEN RAISE EXCEPTION 'owner_invitation_access_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.system_settings;
+  IF v_count <> 1 THEN RAISE EXCEPTION 'owner_settings_access_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count FROM public.automation_runs;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'unexpected_automation_seed_rows: rows=%', v_count; END IF;
+END
+$block$;
+RESET ROLE;
+
+-- Check the complete application RLS inventory and function ACLs.
+DO $block$
+DECLARE
+  v_count INTEGER;
+  v_bad TEXT;
+BEGIN
+  SELECT count(*) INTO v_count FROM public.get_security_health();
+  IF v_count <> 29 THEN RAISE EXCEPTION 'security_inventory_expected_29_tables_found_%', v_count; END IF;
+
+  SELECT pg_catalog.string_agg(table_name, ', ')
+    INTO v_bad
+  FROM public.get_security_health()
+  WHERE NOT rls_enabled OR policy_count < 1;
+  IF v_bad IS NOT NULL THEN RAISE EXCEPTION 'rls_inventory_incomplete: %', v_bad; END IF;
+
+  IF pg_catalog.has_function_privilege('anon', 'public.get_user_org_id()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'anon_can_execute_get_user_org_id';
+  END IF;
+  IF pg_catalog.has_function_privilege('anon', 'public.get_user_role(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'anon_can_execute_get_user_role';
+  END IF;
+  IF pg_catalog.has_function_privilege('authenticated', 'public.execute_approved_create_task(uuid,text,uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated_can_execute_approved_task_action';
+  END IF;
+  IF NOT pg_catalog.has_function_privilege('service_role', 'public.execute_approved_create_task(uuid,text,uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'service_role_cannot_execute_approved_task_action';
+  END IF;
+  IF pg_catalog.has_table_privilege('authenticated', 'public.agent_executions', 'INSERT') THEN
+    RAISE EXCEPTION 'authenticated_can_forge_agent_executions';
+  END IF;
+  IF pg_catalog.has_table_privilege('authenticated', 'public.agent_messages', 'INSERT') THEN
+    RAISE EXCEPTION 'authenticated_can_forge_agent_messages';
+  END IF;
+END
+$block$;
+
+-- Test the approval decision and idempotent task action with a real transaction.
+SELECT pg_catalog.gen_random_uuid() AS smoke_approval_id \gset
+WITH payload AS (
+  SELECT pg_catalog.jsonb_build_object(
+    'action', 'create_task',
+    'source', 'migration-smoke-test',
+    'payload', pg_catalog.jsonb_build_object(
+      'title', 'Migration smoke task',
+      'description', 'Created by the PostgreSQL migration smoke test.',
+      'priority', 'high',
+      'due_date', '2026-12-14',
+      'assigned_to', '00000000-0000-4000-8000-000000000001',
+      'project_id', NULL
+    )
+  ) AS value
+)
+INSERT INTO public.approval_requests (
+  id, organization_id, initiated_by, action_type, action_description,
+  parameters, parameters_hash, risk_level, reason, expected_outcome, status,
+  expires_at
+)
+SELECT
+  :'smoke_approval_id'::uuid,
+  '10000000-0000-4000-8000-000000000001',
+  '00000000-0000-4000-8000-000000000001',
+  'create_task',
+  'Create an internal smoke-test task',
+  payload.value,
+  pg_catalog.encode(public.digest(payload.value::text, 'sha256'), 'hex'),
+  'low',
+  'Verify human approval and exactly-once task execution.',
+  'Exactly one internal task is created.',
+  'pending',
+  pg_catalog.now() + INTERVAL '1 day'
+FROM payload;
+
+SELECT parameters_hash AS smoke_approval_hash
+FROM public.approval_requests
+WHERE id = :'smoke_approval_id'::uuid
+\gset
+
+SELECT pg_catalog.set_config(
+  'request.jwt.claim.sub',
+  '00000000-0000-4000-8000-000000000001',
+  false
+);
+SET ROLE authenticated;
+SELECT decision_id
+FROM public.decide_approval_request(
+  :'smoke_approval_id'::uuid,
+  'approved',
+  'CI owner approval',
+  :'smoke_approval_hash'
+);
+RESET ROLE;
+
+SET ROLE service_role;
+SELECT status
+FROM public.execute_approved_create_task(
+  :'smoke_approval_id'::uuid,
+  :'smoke_approval_hash',
+  '00000000-0000-4000-8000-000000000001'
+);
+SELECT status
+FROM public.execute_approved_create_task(
+  :'smoke_approval_id'::uuid,
+  :'smoke_approval_hash',
+  '00000000-0000-4000-8000-000000000001'
+);
+RESET ROLE;
+
+SELECT 1 / CASE WHEN
+  (SELECT count(*) FROM public.tasks WHERE title = 'Migration smoke task') = 1
+  AND
+  (SELECT attempts FROM public.approval_action_executions WHERE approval_request_id = :'smoke_approval_id'::uuid) = 2
+  AND
+  (SELECT status FROM public.approval_action_executions WHERE approval_request_id = :'smoke_approval_id'::uuid) = 'completed'
+THEN 1 ELSE 0 END AS exactly_once_approved_task_execution;
+
+-- A lease may be claimed once; a concurrent/repeated claim must be rejected.
+INSERT INTO public.automation_events (organization_id, event_key, event_type)
+VALUES ('10000000-0000-4000-8000-000000000001', 'smoke-lease-event', 'smoke_test')
+RETURNING id AS smoke_event_id
+\gset
+
+SET ROLE service_role;
+SELECT public.claim_automation_event(
+  '10000000-0000-4000-8000-000000000001',
+  'smoke-lease-event'
+) = :'smoke_event_id'::uuid AS first_lease_claimed;
+SELECT public.claim_automation_event(
+  '10000000-0000-4000-8000-000000000001',
+  'smoke-lease-event'
+) IS NULL AS duplicate_lease_rejected;
+RESET ROLE;
