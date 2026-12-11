@@ -66,6 +66,13 @@ VALUES
   ('10000000-0000-4000-8000-000000000001', (SELECT id FROM public.leads WHERE business_name = 'Org A lead'), 'email', 'outbound', 'Org A communication', '00000000-0000-4000-8000-000000000001'),
   ('10000000-0000-4000-8000-000000000002', (SELECT id FROM public.leads WHERE business_name = 'Org B secret lead'), 'email', 'outbound', 'Org B communication', '00000000-0000-4000-8000-000000000003');
 
+INSERT INTO public.integrations (
+  organization_id, service_name, display_name, encrypted_credentials
+)
+VALUES
+  ('10000000-0000-4000-8000-000000000001', 'crm-a', 'Org A CRM', 'encrypted-secret-a'),
+  ('10000000-0000-4000-8000-000000000002', 'crm-b', 'Org B CRM', 'encrypted-secret-b');
+
 INSERT INTO public.financial_transactions (
   organization_id, type, amount_egp, category, description, transaction_date, recorded_by
 )
@@ -121,7 +128,7 @@ BEGIN
   SELECT count(*) INTO v_count FROM public.financial_transactions;
   IF v_count <> 0 THEN RAISE EXCEPTION 'member_finance_access_failed: rows=%', v_count; END IF;
 
-  SELECT count(*) INTO v_count FROM public.invitations;
+  SELECT count(id) INTO v_count FROM public.invitations;
   IF v_count <> 0 THEN RAISE EXCEPTION 'member_invitation_access_failed: rows=%', v_count; END IF;
 
   SELECT count(*) INTO v_count FROM public.system_settings;
@@ -150,6 +157,16 @@ BEGIN
 
   SELECT count(*) INTO v_count FROM public.communication_records;
   IF v_count <> 1 THEN RAISE EXCEPTION 'member_communication_tenant_isolation_failed: rows=%', v_count; END IF;
+
+  SELECT count(id) INTO v_count FROM public.integrations;
+  IF v_count <> 1 THEN RAISE EXCEPTION 'member_integration_status_visibility_failed: rows=%', v_count; END IF;
+
+  BEGIN
+    PERFORM encrypted_credentials FROM public.integrations;
+    RAISE EXCEPTION 'authenticated_member_read_integration_credentials';
+  EXCEPTION
+    WHEN insufficient_privilege THEN NULL;
+  END;
 
   BEGIN
     UPDATE public.knowledge_documents
