@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest'
+import {
+  getLeadFollowUpEventKey,
+  isLeadFollowUpCandidate,
+  type FollowUpLead,
+} from './rules'
+
+const cutoff = new Date('2026-12-10T10:00:00.000Z')
+
+function lead(overrides: Partial<FollowUpLead> = {}): FollowUpLead {
+  return {
+    id: 'lead-1',
+    business_name: 'MAGIXA prospect',
+    status: 'CONTACTED',
+    last_contacted_at: '2026-12-07T09:00:00.000Z',
+    is_blocked: false,
+    deleted_at: null,
+    ...overrides,
+  }
+}
+
+describe('lead follow-up automation rules', () => {
+  it('selects a contacted lead whose last contact is older than the cutoff', () => {
+    expect(isLeadFollowUpCandidate(lead(), cutoff)).toBe(true)
+  })
+
+  it('does not select blocked, deleted, or recently contacted leads', () => {
+    expect(isLeadFollowUpCandidate(lead({ is_blocked: true }), cutoff)).toBe(false)
+    expect(isLeadFollowUpCandidate(lead({ deleted_at: '2026-12-08T00:00:00.000Z' }), cutoff)).toBe(false)
+    expect(isLeadFollowUpCandidate(lead({ last_contacted_at: '2026-12-09T12:00:00.000Z' }), cutoff)).toBe(false)
+  })
+
+  it('does not select leads with missing or invalid contact dates', () => {
+    expect(isLeadFollowUpCandidate(lead({ last_contacted_at: null }), cutoff)).toBe(false)
+    expect(isLeadFollowUpCandidate(lead({ last_contacted_at: 'not-a-date' }), cutoff)).toBe(false)
+  })
+
+  it('only selects statuses that represent a real prior conversation', () => {
+    for (const status of ['NEW', 'RESEARCHED', 'QUALIFIED', 'WON', 'LOST', 'NOT_INTERESTED']) {
+      expect(isLeadFollowUpCandidate(lead({ status }), cutoff)).toBe(false)
+    }
+    for (const status of ['CONTACTED', 'REPLIED', 'INTERESTED', 'FOLLOW_UP_LATER']) {
+      expect(isLeadFollowUpCandidate(lead({ status }), cutoff)).toBe(true)
+    }
+  })
+
+  it('creates a stable event key for an unchanged last-contact timestamp', () => {
+    const candidate = lead()
+    expect(getLeadFollowUpEventKey(candidate)).toBe(getLeadFollowUpEventKey(candidate))
+    expect(getLeadFollowUpEventKey(candidate)).toBe(
+      'lead-follow-up:lead-1:2026-12-07T09:00:00.000Z'
+    )
+  })
+
+  it('creates a new event key after the lead is contacted again', () => {
+    const first = lead()
+    const second = lead({ last_contacted_at: '2026-12-09T09:00:00.000Z' })
+    expect(getLeadFollowUpEventKey(first)).not.toBe(getLeadFollowUpEventKey(second))
+  })
+})
