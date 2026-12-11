@@ -106,7 +106,7 @@ if (schemaCheck) {
   console.error('')
   console.error('Please apply the migration first:')
   console.error('1. Go to: https://supabase.com/dashboard/project/hvtbzxfwgecjqpsokvwg/sql/new')
-  console.error('2. Copy & paste: supabase/migrations/001_initial_schema.sql')
+  console.error('2. Copy & paste: supabase/migrations/20261208215956_initial_schema.sql')
   console.error('3. Click Run')
   console.error('4. Then re-run this script')
   console.error('')
