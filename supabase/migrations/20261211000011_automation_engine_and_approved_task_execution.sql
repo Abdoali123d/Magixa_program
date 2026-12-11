@@ -245,6 +245,7 @@ BEGIN
     )
     ON CONFLICT (approval_request_id) DO UPDATE
       SET status = 'completed',
+          attempts = public.approval_action_executions.attempts + 1,
           result = EXCLUDED.result,
           error_message = NULL,
           completed_at = EXCLUDED.completed_at;
@@ -316,6 +317,7 @@ BEGIN
   )
   ON CONFLICT (approval_request_id) DO UPDATE
     SET status = 'completed',
+        attempts = public.approval_action_executions.attempts + 1,
         result = EXCLUDED.result,
         error_message = NULL,
         completed_at = EXCLUDED.completed_at;
