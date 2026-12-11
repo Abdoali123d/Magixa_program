@@ -221,8 +221,18 @@ DO $block$
 DECLARE
   v_count INTEGER;
 BEGIN
-  SELECT count(*) INTO v_count FROM public.agents;
+  -- The organization receives 15 default agents from migration 017 in
+  -- addition to the explicitly inserted smoke-test agent.
+  SELECT count(*) INTO v_count
+  FROM public.agents
+  WHERE slug = 'agent-a';
   IF v_count <> 1 THEN RAISE EXCEPTION 'owner_agent_access_failed: rows=%', v_count; END IF;
+
+  SELECT count(*) INTO v_count
+  FROM public.agents
+  WHERE organization_id = '10000000-0000-4000-8000-000000000001'
+    AND slug <> 'agent-a';
+  IF v_count <> 15 THEN RAISE EXCEPTION 'default_agent_seed_visibility_failed: rows=%', v_count; END IF;
 
   SELECT count(*) INTO v_count FROM public.agent_executions;
   IF v_count <> 2 THEN RAISE EXCEPTION 'owner_execution_oversight_failed: rows=%', v_count; END IF;
