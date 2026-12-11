@@ -9,7 +9,7 @@ This runbook exists because the hosted MAGIXA Supabase project already contains 
 The hosted `public` schema was inspected with table/column metadata only.
 
 - 23 of 23 tables created by `20261208215956_initial_schema.sql` are present.
-- The column-name comparison found no missing or extra column names across those 23 tables.
+- The column-name comparison found no missing baseline column names, but five additional live columns were identified: `approval_requests.risk_level`, `leads.contact_name`, `leads.created_at`, `leads.email`, and `integrations.encrypted_credentials`. These appear additive; their full type/default/constraint compatibility still requires inspection.
 - The current RLS state differs from the fully hardened state: these five tables have RLS disabled:
   - `public.invitations`
   - `public.agent_messages`
@@ -32,7 +32,7 @@ This is strong evidence that the initial schema was installed manually (or outsi
    supabase db diff --remote --schema public,extensions
    ```
    Both `db dump` and `db diff` are inspection steps; do not apply their output.
-3. Compare the complete hosted schema with `20261208215956_initial_schema.sql`: tables, column types, enum types and values, nullability, defaults, primary/foreign/unique/check constraints, indexes, functions, triggers, RLS flags, policies, grants, and extensions. Use an isolated local/shadow database with only the baseline migration to compare the baseline itself; use the full `db diff` output to inspect the remaining 002–012 changes. Resolve any unexpected baseline difference before recording the baseline. Do not infer that the schema is identical from the column-name check alone.
+3. Compare the complete hosted schema with `20261208215956_initial_schema.sql`: tables, column types, enum types and values, nullability, defaults, primary/foreign/unique/check constraints, indexes, functions, triggers, RLS flags, policies, grants, and extensions. Use an isolated local/shadow database with only the baseline migration to compare the baseline itself; use the full `db diff` output to inspect the remaining 002–013 changes. Resolve any unexpected baseline difference before recording the baseline. Do not infer that the schema is identical from the column-name check alone.
 4. **Only when the comparison proves that migration 001 is already fully present**, record that baseline in Supabase's migration history without executing its SQL again:
    ```bash
    supabase migration repair 20261208215956 --status applied --remote
@@ -42,8 +42,8 @@ This is strong evidence that the initial schema was installed manually (or outsi
    ```bash
    supabase db push --dry-run --remote
    ```
-   The preview must list only the timestamped migrations `20261211000002` through `20261211000012`, in order. If it proposes 001, unexpected migrations, a reset, or destructive DDL, stop and reconcile the baseline.
-6. Review the dry-run output and the SQL, then take a fresh backup. Applying migrations 002–012 to this existing project is a **production database change** and requires explicit release approval. After approval, only one operator should execute:
+   The preview must list only the timestamped migrations `20261211000002` through `20261211000013`, in order. If it proposes 001, unexpected migrations, a reset, or destructive DDL, stop and reconcile the baseline.
+6. Review the dry-run output and the SQL, then take a fresh backup. Applying migrations 002–013 to this existing project is a **production database change** and requires explicit release approval. After approval, only one operator should execute:
    ```bash
    supabase db push --remote
    supabase migration list --remote
@@ -66,13 +66,14 @@ This is strong evidence that the initial schema was installed manually (or outsi
 | 010 | Private agent history, server-only writes, and helper-function grants |
 | 011 | Hourly automation records and idempotent approved internal task execution |
 | 012 | Email-bound, one-time team invitation acceptance; automatic email delivery is not configured |
+| 013 | Atomic team-seat reservations with an organization-scoped advisory lock; removes direct client invitation writes |
 
 ## Explicit stop conditions
 
 - No direct execution of the advisory's five `ENABLE ROW LEVEL SECURITY` statements without the matching policies and grants.
 - No manual pasting of migrations into the hosted SQL editor without tracking and verification.
 - No `supabase db reset`, destructive recreation of tables, or replacement of existing organization/user data.
-- Do not run migration 011 until migrations 002–010 have been reviewed and verified; it depends on their roles, helper functions, triggers, task schema, and approval tables. Apply migration 012 only after the invitation schema and RLS policies from migrations 002–003 are verified.
+- Do not run migration 011 until migrations 002–010 have been reviewed and verified; it depends on their roles, helper functions, triggers, task schema, and approval tables. Apply migrations 012–013 only after the invitation schema and RLS policies from migrations 002–003 are verified. Migration 013 revokes direct authenticated invitation writes and routes creation/acceptance through the atomic RPCs.
 - Keep scheduled automation inactive in Production until migration 011 is applied and its tests pass. Keep invitation acceptance disabled until migration 012 is applied and its email-binding/replay tests pass. The Vercel deployment alone does not create the database tables or RPCs these features depend on.
 
 ## Tooling note
