@@ -6,7 +6,7 @@ import { resolveOrgId, writeAuditLog } from '@/lib/db'
 import { enforceAIQuota } from '@/lib/ai-rate-limit'
 import { isAIConfigured, getModel, getProviderName } from '@/lib/ai'
 import { chatRequestSchema } from '@/lib/ai-validation'
-import { canRunAgent, selectAgentSlug } from '@/lib/agents/agent-routing'
+import { canRunAgent, requestsTaskCreation, selectAgentSlug } from '@/lib/agents/agent-routing'
 import { extractAITokenUsage } from '@/lib/ai-usage'
 import {
   buildTaskApprovalParameters,
@@ -213,8 +213,8 @@ export async function POST(request: Request) {
         agent_slug: agentSlug,
         context_tables: Object.keys(agentContext.context),
         data_window_per_table: 12,
-        available_tools: agentSlug === 'pm' ? ['propose_create_task'] : [],
-        execution_mode: agentSlug === 'pm' ? 'approval_gated' : 'read_only',
+        available_tools: agentSlug === 'pm' && requestsTaskCreation(latestUserMessage.content) ? ['propose_create_task'] : [],
+        execution_mode: agentSlug === 'pm' && requestsTaskCreation(latestUserMessage.content) ? 'approval_gated' : 'read_only',
       },
     })
     .select('id')
@@ -259,7 +259,7 @@ export async function POST(request: Request) {
     if (!model) throw new Error('ai_model_not_configured')
 
     const { generateText, tool, isStepCount } = await import('ai')
-    const taskTools = agentSlug === 'pm'
+    const taskTools = agentSlug === 'pm' && requestsTaskCreation(latestUserMessage.content)
       ? {
           propose_create_task: tool({
             description: 'أنشئ طلب موافقة لمهمة داخلية فقط عندما يطلب المستخدم صراحة إضافة أو إنشاء مهمة. لا تنشئ المهمة مباشرة ولا تنفذ أي إجراء خارجي. عند النجاح سيصل رقم الطلب إلى المستخدم ليراجعه المالك أو المدير.',
@@ -360,9 +360,9 @@ export async function POST(request: Request) {
 
     const tokenUsage = extractAITokenUsage(result.totalUsage ?? result.usage)
     const executionMode = pendingApprovalRef.current ? 'approval_gated' : 'read_only'
-    const responseText = result.text || (pendingApprovalRef.current
-      ? `تم تجهيز طلب الموافقة على المهمة «${pendingApprovalRef.current.title}». رقم الطلب: ${pendingApprovalRef.current.id}. لم يتم إنشاء المهمة بعد.`
-      : '')
+    const responseText = pendingApprovalRef.current
+      ? `تم تسجيل طلب الموافقة على المهمة «${pendingApprovalRef.current.title}». رقم الطلب: ${pendingApprovalRef.current.id}. لم يتم إنشاء المهمة بعد.`
+      : result.text
     const output = {
       content: responseText,
       provider: getProviderName(),
