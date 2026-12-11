@@ -112,12 +112,8 @@ VALUES (
   DATE '2026-12-11', '00000000-0000-4000-8000-000000000001'
 );
 
-INSERT INTO public.invitations (organization_id, email, invited_by)
-VALUES (
-  '10000000-0000-4000-8000-000000000001',
-  'invite@example.test',
-  '00000000-0000-4000-8000-000000000001'
-);
+-- Invitation creation must return a raw one-time token while storing only its hash.
+
 
 INSERT INTO public.system_settings (organization_id, key, value, updated_by)
 VALUES (
@@ -150,6 +146,17 @@ VALUES
   ('10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', 'owner.audit', 'smoke_test'),
   ('10000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', 'member.audit', 'smoke_test'),
   ('10000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', 'other.audit', 'smoke_test');
+
+SELECT pg_catalog.set_config(
+  'request.jwt.claim.sub',
+  '00000000-0000-4000-8000-000000000001',
+  false
+);
+SET ROLE authenticated;
+SELECT invitation_token AS smoke_invitation_token
+FROM public.create_team_invitation('invite@example.test', 'member')
+\gset
+RESET ROLE;
 
 -- Member must see only own/org-scoped operational records, never finance,
 -- invitations, system settings, agent prompts, or another member's transcript.
@@ -308,12 +315,6 @@ RESET ROLE;
 
 -- An invitation token is accepted only by its invited e-mail address,
 -- cannot be replayed, and grants the invitation's role exactly once.
-SELECT token AS smoke_invitation_token
-FROM public.invitations
-WHERE email = 'invite@example.test'
-  AND accepted_at IS NULL
-\gset
-
 SELECT pg_catalog.set_config('test.invitation_token', :'smoke_invitation_token', false);
 
 SELECT pg_catalog.set_config(
