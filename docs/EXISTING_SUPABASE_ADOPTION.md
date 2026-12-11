@@ -42,7 +42,7 @@ This is strong evidence that the initial schema was installed manually (or outsi
    ```bash
    supabase db push --dry-run --remote
    ```
-   The preview must list only the timestamped migrations `20261211000002` through `20261211000013`, in order. If it proposes 001, unexpected migrations, a reset, or destructive DDL, stop and reconcile the baseline.
+   The preview must list only the timestamped migrations `20261211000002` through `20261211000014`, in order. If it proposes 001, unexpected migrations, a reset, or destructive DDL, stop and reconcile the baseline.
 6. Review the dry-run output and the SQL, then take a fresh backup. Applying migrations 002–013 to this existing project is a **production database change** and requires explicit release approval. After approval, only one operator should execute:
    ```bash
    supabase db push --remote
