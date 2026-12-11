@@ -240,6 +240,12 @@ function AddCustomerModal({ onClose, onSaved, initialData }: {
             </div>
           </div>
           <div>
+            <label className="block text-sm font-medium text-slate-300 mb-1.5">العنوان</label>
+            <input value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))}
+              className="h-9 w-full rounded-lg border border-slate-700 bg-slate-800 px-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none"
+              placeholder="عنوان الشركة..." />
+          </div>
+          <div>
             <label className="block text-sm font-medium text-slate-300 mb-1.5">ملاحظات</label>
             <textarea value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
               rows={3}
